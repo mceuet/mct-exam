@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<title>Exam</title>
+<script src="config.js"></script>
+<style>
+:root{color-scheme:only light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#eef1f5 !important;color:#1d2430 !important;font-family:"Segoe UI",Arial,sans-serif;font-size:16px;filter:none !important}
+body{display:flex;flex-direction:column;overflow:hidden}
+#top{flex:none;background:#1f3a5f;color:#fff;display:flex;align-items:center;gap:18px;padding:8px 18px;min-height:64px}
+#top .exam{font-size:13px;line-height:1.3;opacity:.9;max-width:28%}
+#top .who{flex:1;text-align:center;line-height:1.1}
+#top .who .nm{font-size:28px;font-weight:700;letter-spacing:.3px}
+#top .who .rg{font-size:24px;font-weight:700;color:#ffd54f;letter-spacing:1px}
+#timer{font:700 30px Consolas,monospace;background:#2c4c78;border-radius:8px;padding:4px 14px;min-width:132px;text-align:center}
+#timer.low{background:#b3261e}
+#announce{display:none;flex:none;background:#fff3c4;border-bottom:2px solid #e0b000;padding:8px 18px;font-size:17px;font-weight:600;text-align:center}
+main{flex:1;overflow:auto;position:relative}
+/* bottom bar, like the Windows taskbar: saving state + internet + Wi-Fi button */
+#bar{flex:none;display:flex;align-items:center;gap:16px;background:#202833;color:#e8edf3;padding:0 10px 0 16px;height:44px;font-size:14px;position:relative;z-index:80}
+#bar .it{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#bar .sp{flex:1}
+#bar .dot{width:10px;height:10px;border-radius:50%;background:#8a96a8}
+#bar .dot.ok{background:#4caf50}#bar .dot.no{background:#ef6c00}
+#netBox{display:flex;align-items:center;gap:8px;padding:0 10px;height:100%;border-left:1px solid #3a4556}
+#netIcon{width:22px;height:22px}
+#netTxt{font-weight:600}
+#bWifi{height:32px;padding:0 14px;border-radius:6px;border:1px solid #5d6b80;background:#2f3a4a;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+#bWifi:hover{background:#3b495d}
+#bWifi.need{background:#ef6c00;border-color:#ef6c00}
+.screen{display:none;max-width:1200px;margin:0 auto;padding:22px}
+.card{background:#fff;border:1px solid #d5dbe3;border-radius:10px;padding:22px 26px}
+#login .card{max-width:460px;margin:50px auto}
+#login h1{font-size:22px;margin:0 0 4px}
+#login label{display:block;font-weight:600;margin:16px 0 6px}
+#login input{width:100%;font-size:20px;padding:10px 12px;border:1px solid #b8c2cf;border-radius:6px}
+.btn{font-size:17px;padding:11px 22px;border-radius:7px;border:1px solid #b8c2cf;background:#fff;color:#1d2430;cursor:pointer;font-weight:600}
+.btn:hover{background:#f0f4fa}
+.btn.go{background:#1d7a3a;border-color:#1d7a3a;color:#fff}
+.btn.go:hover{background:#23913f}
+.btn.fin{background:#b3261e;border-color:#b3261e;color:#fff;font-size:18px;padding:13px 26px}
+.btn:disabled{opacity:.45;cursor:default}
+.err{color:#b3261e;font-weight:600;margin-top:12px;min-height:22px}
+#finishing .card,#done .card{max-width:740px;margin:40px auto;text-align:center}
+#finishing h2,#done h2{font-size:26px;margin:0 0 10px}
+.big{font-size:19px;line-height:1.5}
+.receipt{font:700 34px Consolas,monospace;letter-spacing:4px;color:#1d7a3a;margin:10px 0}
+#nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center}
+#nav button{width:46px;height:40px;border:2px solid #b8c2cf;background:#fff;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer}
+#nav button.ans{background:#d7efdc;border-color:#1d7a3a}
+#nav button.cur{outline:3px solid #1f3a5f;outline-offset:1px}
+#nav button.fixed{background:#e2e6ec;border-color:#8a96a8}
+#nav button:disabled{cursor:not-allowed;opacity:.5}
+#nav .legend{margin-left:auto;font-size:13px;color:#5a6676}
+.q{display:none}
+.q.show{display:block}
+.q h2{font-size:18px;margin:0 0 6px;display:flex;gap:12px;align-items:baseline}
+.q h2 .mk{margin-left:auto;font-size:14px;background:#e8eef7;color:#1f3a5f;border-radius:12px;padding:3px 12px}
+.q .text{font-size:18px;line-height:1.55;margin:8px 0 14px;user-select:none}
+.opt{display:flex;align-items:center;gap:12px;padding:11px 14px;border:2px solid #dde2ea;border-radius:8px;margin:8px 0;cursor:pointer;max-width:640px;font-size:17px;user-select:none}
+.opt:hover{background:#f4f7fb}
+.opt.sel{border-color:#1f3a5f;background:#eef3fb}
+.opt input{width:20px;height:20px;margin:0}
+.ans{font-size:20px;padding:10px 12px;border:1px solid #b8c2cf;border-radius:6px;width:340px;font-family:Consolas,monospace}
+textarea.ans{width:100%;min-height:220px;font-family:"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.5;resize:vertical}
+.hint{font-size:14px;color:#5a6676;margin-top:8px}
+table.tt{border-collapse:collapse;margin:6px 0}
+table.tt th,table.tt td{border:1px solid #cfd6df;padding:6px 16px;text-align:center;font:16px Consolas,monospace}
+table.tt th{background:#f1f4f8}
+.bit{width:40px;height:34px;border:1px solid #b8c2cf;background:#fff;border-radius:5px;font:700 16px Consolas,monospace;cursor:pointer;margin:0 3px}
+.bit.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+.toolwrap{position:relative}
+.toolwrap iframe{width:100%;height:calc(100vh - 370px);min-height:440px;border:1px solid #b8c2cf;border-radius:8px;display:block;background:#fff}
+.fixednote{display:none;margin:8px 0;padding:8px 12px;background:#e2e6ec;border-radius:6px;font-weight:600;color:#3d4a5c}
+.q.fixed .fixednote{display:block}
+.q.fixed .toolwrap::after{content:"";position:absolute;inset:0;background:rgba(240,242,246,.35)}
+#foot{display:flex;gap:12px;align-items:center;margin-top:18px}
+#foot .sp{flex:1}
+#overlay{display:none;position:fixed;left:0;right:0;top:0;bottom:44px;z-index:50;background:#16233a;color:#fff;align-items:center;justify-content:center;text-align:center;padding:30px}
+#overlay .box{max-width:660px}
+#overlay h2{font-size:30px;margin:0 0 12px}
+#overlay p{font-size:19px;line-height:1.5;margin:8px 0}
+#overlay .btn{margin-top:18px}
+#overlay input{font-size:22px;padding:8px 12px;width:170px;text-align:center;border-radius:6px;border:1px solid #b8c2cf;letter-spacing:3px}
+#overlay .who2{font-size:22px;color:#ffd54f;font-weight:700;margin-top:18px}
+#overlay ol{text-align:left;font-size:18px;line-height:1.6}
+#modal{display:none;position:fixed;inset:0;z-index:60;background:rgba(20,30,45,.6);align-items:center;justify-content:center}
+#modal .card{max-width:560px}
+#modal h2{margin:0 0 10px;font-size:23px}
+#modal p{font-size:17px;line-height:1.5}
+#modal .row{display:flex;gap:12px;justify-content:flex-end;margin-top:18px}
+#toast{display:none;position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:90;background:#b3261e;color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;font-size:16px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="exam" id="examName">Exam</div>
+  <div class="who"><div class="nm" id="whoName">&nbsp;</div><div class="rg" id="whoReg">&nbsp;</div></div>
+  <div id="timer">--:--</div>
+</div>
+<div id="announce"></div>
+<main>
+  <section class="screen" id="login">
+    <div class="card">
+      <h1>Exam login</h1>
+      <div style="color:#5a6676">You need the internet now, to download the exam. After that the exam works <b>without</b> internet until you submit.</div>
+      <label for="reg">Registration number</label>
+      <input id="reg" autocomplete="off" spellcheck="false">
+      <label for="code">Exam code (the invigilator will tell you)</label>
+      <input id="code" autocomplete="off" inputmode="numeric" maxlength="6">
+      <div class="err" id="lErr"></div>
+      <button class="btn go" id="bLogin" style="width:100%;margin-top:8px">Download the exam and start</button>
+    </div>
+  </section>
+  <section class="screen" id="exam">
+    <div id="nav"></div>
+    <div class="card" id="qbox"></div>
+    <div id="foot">
+      <button class="btn" id="bPrev">&#9664; Previous</button>
+      <button class="btn" id="bNext">Next &#9654;</button>
+      <span class="sp"></span>
+      <button class="btn fin" id="bFinish">Submit and Finish Exam</button>
+    </div>
+  </section>
+  <section class="screen" id="finishing">
+    <div class="card">
+      <h2 id="fTitle">Your exam is finished</h2>
+      <p class="big" id="fMsg"></p>
+      <p class="big"><b>Your answers are kept safely on this laptop.</b> They are being sent now. Connect to the internet if you are not connected (button <b>Connect to Wi-Fi</b> at the bottom right).</p>
+      <p class="big" id="fState" style="font-weight:700;color:#b36b00">Waiting for the internet…</p>
+      <button class="btn go" id="bRetry">Send now</button>
+      <p style="margin-top:22px;color:#5a6676">No internet at all? Stay here and raise your hand.</p>
+    </div>
+  </section>
+  <section class="screen" id="done">
+    <div class="card"><h2>&#10004; Your exam has been submitted</h2><p class="big" id="dMsg"></p><p class="big">Your receipt code:</p><div class="receipt" id="dReceipt"></div><p style="font-size:16px;color:#5a6676">Write this code down. You may close this window when the invigilator tells you.</p><button class="btn" id="bAnother" style="margin-top:14px">Log in as another student</button></div>
+  </section>
+</main>
+<div id="bar">
+  <div class="it"><span class="dot" id="locDot"></span><span id="locSave">Not started</span></div>
+  <div class="it"><span id="cloud"></span></div>
+  <span class="sp"></span>
+  <div id="netBox">
+    <svg id="netIcon" viewBox="0 0 24 24"><path id="netArcs" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.6" fill="#fff"/><path id="netX" d="M17 15l5 5m0-5l-5 5" stroke="#ef6c00" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span id="netTxt">Checking…</span>
+    <button id="bWifi" title="Opens the Windows list of Wi-Fi networks">Connect to Wi-Fi</button>
+  </div>
+</div>
+<div id="overlay"><div class="box" id="ovBox"></div></div>
+<div id="modal"><div class="card" id="mBox"></div></div>
+<div id="toast"></div>
+<script>
+'use strict';
+const API = window.EXAM_API;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS = {get:k => { try { return JSON.parse(localStorage.getItem('mcto_' + k)); } catch (e) { return null; } }, set:(k, v) => { try { localStorage.setItem('mcto_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }, del:k => { try { localStorage.removeItem('mcto_' + k); } catch (e) {} }};
+let device = LS.get('device'); if (!device) { device = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); LS.set('device', device); }
+let sess = LS.get('sess');          // everything about the running exam; lives in this browser so the exam survives a reload or a closed tab, offline
+let cur = 0, entered = false, toolReady = {}, creds = null, online = null, lastOk = 0, netUntil = 0, syncing = false, lastSyncTry = 0;
+const ver = () => sess.ver || 0;
+
+/* ---------------- talking to Google (only at the start, the end, and when the internet happens to be there) ---------------- */
+class NetErr extends Error {}
+async function api(body, tries) {
+  for (let i = 0; ; i++) {
+    let d;
+    try {
+      const r = await fetch(API, {method:'POST', body:JSON.stringify(body), cache:'no-store', redirect:'follow'});   // text/plain: no CORS pre-flight
+      d = await r.json();
+    } catch (e) { setNet(false); if (i + 1 >= (tries || 1)) throw new NetErr('offline'); await sleep(1500 + Math.random() * 2500); continue; }
+    setNet(true);
+    if (d.ok) return d;
+    if (d.busy && i + 1 < (tries || 1)) { await sleep(2000 + Math.random() * 4000); continue; }   // Google busy: wait and retry
+    const err = new Error(d.error || 'Error'); err.code = d.code; throw err;
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setNet(ok) {
+  online = ok; if (ok) lastOk = Date.now();
+  const on = ok && navigator.onLine !== false;
+  $('#netTxt').textContent = on ? 'Internet' : 'No internet';
+  $('#netX').style.display = on ? 'none' : '';
+  $('#netArcs').style.opacity = on ? 1 : .45;
+  $('#bWifi').classList.toggle('need', !on && !!sess && !(sess.receipt));
+}
+window.addEventListener('online', () => { setNet(true); lastSyncTry = 0; if (sess && sess.finished && !sess.receipt) trySubmit(); });
+window.addEventListener('offline', () => setNet(false));
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 4000); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.style.display = s.id === id ? 'block' : 'none'); }
+function setWho() { const s = sess && sess.student; $('#whoName').textContent = s ? s.name : ''; $('#whoReg').textContent = s ? s.reg : ''; }
+
+/* ---------------- time: our own clock, which can never go backwards ---------------- */
+function rawNow() { return Date.now() + (sess ? sess.offset : 0); }
+function trustedNow() {                       // if someone sets the Windows clock back, the exam clock does not move back
+  const t = rawNow(), last = +(localStorage.getItem('mcto_lastT') || 0);
+  if (sess && last && t < last - 5000) {
+    sess.offset += last - t; addEvent('clock', 'the laptop clock was set back by ' + Math.round((last - t) / 1000) + ' s (ignored)'); (sess.clock_flags = sess.clock_flags || []).push('clock set back ' + Math.round((last - t) / 1000) + ' s'); save();
+    return last;
+  }
+  try { localStorage.setItem('mcto_lastT', String(t)); } catch (e) {}
+  return t;
+}
+const timeLeft = () => sess.timing.end_ms - trustedNow();
+
+/* ---------------- login (needs internet) ---------------- */
+async function doLogin() {
+  $('#lErr').textContent = '';
+  const reg = $('#reg').value.trim(), code = $('#code').value.trim();
+  if (!reg || !code) { $('#lErr').textContent = 'Write your registration number and the exam code.'; return; }
+  creds = {reg, code}; $('#bLogin').disabled = true; $('#bLogin').textContent = 'Downloading…';
+  try { handleLogin(await api({action:'login', reg, code, device}, 4)); }
+  catch (e) { $('#lErr').textContent = e instanceof NetErr ? 'No internet. Connect to Wi-Fi (button at the bottom right), then try again.' : e.message; }
+  $('#bLogin').disabled = false; $('#bLogin').textContent = 'Download the exam and start';
+}
+function handleLogin(d) {
+  if (d.state === 'approval') { sess = null; $('#whoName').textContent = d.student.name; $('#whoReg').textContent = d.student.reg; overlay('approval'); setTimeout(retryApproval, 5000); return; }
+  if (d.state === 'submitted') { sess = {student:d.student, receipt:d.receipt, offset:0}; save(); showDone('Your exam was already submitted.'); return; }
+  const old = LS.get('sess'), same = old && old.xid === d.xid && old.student && old.student.reg === d.student.reg && !old.receipt;
+  sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, timing:d.timing, offset:d.now - Date.now(),
+          answers:{}, answer_t:{}, lockedQ:[], events:[], warnings:0, fs:0, locked:'', ver:1, cloudVer:0, cloudAt:0, finished:null, receipt:'', announce:d.announce || '', clock_flags:[]};
+  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
+  else if (d.saved) Object.assign(sess, {answers:d.saved.answers, answer_t:d.saved.answer_times, events:d.saved.events, warnings:d.saved.warnings, fs:d.saved.fullscreen_exits});
+  sess.cloudVer = same ? 0 : 1;
+  try { localStorage.setItem('mcto_lastT', '0'); } catch (e) {}
+  addEvent('login', d.reopened ? 'logged in again after the invigilator reopened the exam' : 'exam downloaded');
+  creds = null; save(); startExam();
+}
+async function retryApproval() {
+  if (!creds || sess) return;
+  try { handleLogin(await api({action:'login', ...creds, device})); } catch (e) { setTimeout(retryApproval, 5000); }
+}
+$('#bLogin').onclick = doLogin;
+$('#code').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+/* ---------------- saving on this laptop ---------------- */
+function save() {
+  if (!sess) return;
+  if (!LS.set('sess', sess)) { $('#locSave').textContent = '⚠ This laptop could not save. Tell the invigilator.'; $('#locDot').className = 'dot no'; return; }
+  if (sess.paper) { $('#locSave').textContent = 'Saved on this laptop ' + new Date().toLocaleTimeString(); $('#locDot').className = 'dot ok'; }
+}
+function addEvent(kind, detail) { if (!sess) return; sess.events = sess.events || []; sess.events.push({t:new Date(trustedNow()).toISOString(), kind, detail:detail || ''}); if (sess.events.length > 600) sess.events.splice(0, sess.events.length - 600); }
+function cloudText() {
+  if (!sess || !sess.paper) { $('#cloud').textContent = ''; return; }
+  $('#cloud').textContent = sess.receipt ? '☁ Submitted' : sess.cloudAt ? '☁ Copy online: ' + new Date(sess.cloudAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '☁ No copy online yet (not needed)';
+}
+
+/* ---------------- exam ---------------- */
+function startExam() {
+  setWho(); cloudText();
+  const P = sess.paper;
+  $('#examName').innerHTML = esc(P.exam.course) + (P.exam.code ? ' (' + esc(P.exam.code) + ')' : '') + '<br>' + esc(P.exam.title);
+  if (sess.receipt) return showDone('Thank you.');
+  if (sess.finished) return showFinishing();
+  buildQuestions(); show('exam'); go(0); showAnnounce();
+  route(); setNet(navigator.onLine); lastSyncTry = 0;
+}
+function route() {
+  if (!sess || !sess.paper || sess.finished || sess.receipt) return;
+  const o = $('#overlay');
+  if (sess.moved) overlay('moved');
+  else if (sess.locked) overlay('locked');
+  else if (Date.now() < netUntil && o.dataset.k === 'network') {}
+  else if (sess.paper.settings.fullscreen_required && !document.fullscreenElement) overlay(entered ? 'fullscreen' : 'enter');
+  else overlay(null);
+}
+function showAnnounce() { const a = $('#announce'), t = sess && !sess.receipt && sess.announce; a.style.display = t ? 'block' : 'none'; a.textContent = t ? '📢 ' + t : ''; }
+
+function buildQuestions() {
+  const box = $('#qbox'), P = sess.paper; box.innerHTML = '';
+  P.questions.forEach((q, i) => {
+    const el = document.createElement('div'); el.className = 'q'; el.id = 'q_' + q.id;
+    let h = `<h2>Question ${i + 1} of ${P.questions.length}${q.marks != null ? `<span class="mk">${q.marks} mark${q.marks == 1 ? '' : 's'}</span>` : ''}</h2><div class="text">${q.text}</div><div class="fixednote">🔒 This answer is final and can no longer be changed.</div>`;
+    const a = sess.answers[q.id];
+    if (q.kind === 'mcq' || q.kind === 'multi') {
+      const multi = q.kind === 'multi';
+      q.opts.forEach((o, k) => {
+        const on = multi ? (a || []).includes(o.id) : a === o.id;
+        h += `<label class="opt${on ? ' sel' : ''}"><input type="${multi ? 'checkbox' : 'radio'}" name="${q.id}" value="${o.id}"${on ? ' checked' : ''}><b>${String.fromCharCode(65 + k)}.</b> ${esc(o.text)}</label>`;
+      });
+      if (multi) h += '<div class="hint">Select all that apply.</div>';
+    } else if (q.kind === 'short') {
+      h += `<input class="ans" data-q="${q.id}" value="${esc(a || '')}" autocomplete="off" spellcheck="false" maxlength="200">`;
+    } else if (q.kind === 'long') {
+      h += `<textarea class="ans" data-q="${q.id}" spellcheck="false" maxlength="20000">${esc(a || '')}</textarea>`;
+    } else if (q.kind === 'tt') {
+      const n = q.vars.length, rows = 1 << n, curA = a || [];
+      h += `<table class="tt"><tr>${q.vars.map(v => '<th>' + esc(v) + '</th>').join('')}<th>${esc(q.out || 'F')}</th></tr>`;
+      for (let r = 0; r < rows; r++) h += '<tr>' + q.vars.map((_, k) => '<td>' + ((r >> (n - 1 - k)) & 1) + '</td>').join('') + `<td>${[0, 1].map(b => `<button class="bit${curA[r] === b ? ' on' : ''}" data-q="${q.id}" data-r="${r}" data-b="${b}">${b}</button>`).join('')}</td></tr>`;
+      h += '</table>';
+    } else if (q.kind === 'tool') {
+      const t = q.tool || {}, p = new URLSearchParams({mode:'exam', q:sess.xid + '_' + sess.reg + '_' + q.id});
+      Object.keys(t).forEach(k => { if (k !== 'name' && k !== 'hint' && t[k] != null && typeof t[k] !== 'object') p.set(k, t[k]); });   // every tool setting goes to the tool as a URL parameter
+      if (t.hint) h += `<div class="hint" style="margin:0 0 8px">${t.hint}</div>`;
+      h += `<div class="toolwrap"><iframe data-q="${q.id}" src="tools/${encodeURIComponent(t.name)}.html?${p}"></iframe></div>`;
+    }
+    if (q.hint) h += `<div class="hint">${q.hint}</div>`;
+    el.innerHTML = h; box.appendChild(el);
+    const fr = el.querySelector('iframe');
+    if (fr) fr.addEventListener('load', () => {
+      try { fr.contentWindow.document.addEventListener('keydown', onHotkey, true); } catch (e) {}   // hotkey also works while the circuit tool has the keyboard
+      const v = sess.answers[q.id];
+      if (v != null) fr.contentWindow.postMessage({mct:'load', answer:v}, '*');   // restore (reload, or another laptop)
+      setTimeout(() => { toolReady[q.id] = true; }, 300);
+    });
+    if (q.kind === 'short' && q.input === 'bits') el.querySelector('input').addEventListener('input', e => { const v = e.target.value.replace(/[^01]/g, ''); if (v !== e.target.value) { e.target.value = v; toast('Only 0 and 1 can be typed here.'); } });
+  });
+  markFixed(); drawNav();
+}
+function answered(q) {
+  const a = sess.answers[q.id];
+  if (a == null) return false;
+  if (q.kind === 'multi') return a.length > 0;
+  if (q.kind === 'tt') return a.filter(v => v === 0 || v === 1).length === (1 << q.vars.length);
+  return String(a).trim() !== '';
+}
+function drawNav() {
+  const P = sess.paper, back = P.settings.allow_back, L = sess.lockedQ || [];
+  $('#nav').innerHTML = P.questions.map((q, i) => `<button class="${answered(q) ? 'ans' : ''}${i === cur ? ' cur' : ''}${L.includes(q.id) ? ' fixed' : ''}" data-i="${i}"${!back && i < cur ? ' disabled' : ''} title="Question ${i + 1}">${i + 1}</button>`).join('') +
+    `<span class="legend">${P.questions.filter(answered).length} of ${P.questions.length} answered · green = answered${L.length ? ' · grey = final' : ''}</span>`;
+}
+function markFixed() {
+  sess.paper.questions.forEach(q => {
+    const el = document.getElementById('q_' + q.id); if (!el) return;
+    const fx = (sess.lockedQ || []).includes(q.id); el.classList.toggle('fixed', fx);
+    el.querySelectorAll('input,textarea,button.bit').forEach(x => x.disabled = fx);
+  });
+}
+function go(i) {
+  const P = sess.paper, qs = P.questions;
+  if (i < 0 || i >= qs.length) return;
+  if (!P.settings.allow_back && i < cur) return;
+  if (i !== cur && !P.settings.allow_change_after_attempt) { const q = qs[cur]; if (answered(q) && !sess.lockedQ.includes(q.id)) { sess.lockedQ.push(q.id); sess.ver++; save(); markFixed(); } }
+  cur = i;
+  document.querySelectorAll('.q').forEach(el => el.classList.toggle('show', el.id === 'q_' + qs[i].id));
+  $('#bPrev').style.visibility = P.settings.allow_back && i > 0 ? 'visible' : 'hidden';
+  $('#bNext').style.visibility = i < qs.length - 1 ? 'visible' : 'hidden';
+  drawNav(); document.querySelector('main').scrollTop = 0;
+}
+$('#bPrev').onclick = () => go(cur - 1);
+$('#bNext').onclick = () => {
+  const q = sess.paper.questions[cur];
+  if (!sess.paper.settings.allow_change_after_attempt && answered(q) && !sess.lockedQ.includes(q.id)) { confirmBox('Make this answer final?', 'In this exam an answer cannot be changed after you move on. Move to the next question?', 'Yes, next question', () => go(cur + 1)); return; }
+  go(cur + 1);
+};
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) go(+b.dataset.i); };
+
+/* ---------------- answering: saved on this laptop at once ---------------- */
+function canAnswer(qid) { return sess && sess.paper && !sess.finished && !sess.receipt && !sess.locked && !sess.moved && !(sess.lockedQ || []).includes(qid) && timeLeft() > 0; }
+function setAnswer(qid, v) {
+  if (!canAnswer(qid)) return;
+  sess.answers[qid] = v; sess.answer_t[qid] = new Date(trustedNow()).toISOString(); sess.ver++;
+  clearTimeout(setAnswer._h); setAnswer._h = setTimeout(save, 250); drawNav();
+}
+document.addEventListener('change', e => {
+  const el = e.target; if (!sess || !sess.paper || !el.name) return;
+  const q = sess.paper.questions.find(x => x.id === el.name); if (!q) return;
+  if (!canAnswer(q.id)) { buildQuestions(); go(cur); return; }
+  if (q.kind === 'mcq') setAnswer(q.id, el.value);
+  if (q.kind === 'multi') setAnswer(q.id, [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(x => x.value));
+  document.querySelectorAll(`input[name="${q.id}"]`).forEach(x => x.closest('.opt').classList.toggle('sel', x.checked));
+});
+document.addEventListener('input', e => { const el = e.target; if (sess && el.classList.contains('ans')) setAnswer(el.dataset.q, el.value); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.bit'); if (!b || b.disabled || !canAnswer(b.dataset.q)) return;
+  const q = sess.paper.questions.find(x => x.id === b.dataset.q), a = (sess.answers[q.id] || new Array(1 << q.vars.length).fill(null)).slice();
+  a[+b.dataset.r] = +b.dataset.b; setAnswer(q.id, a);
+  b.parentNode.querySelectorAll('.bit').forEach(x => x.classList.toggle('on', x === b));
+});
+window.addEventListener('message', e => {                 // answers from the tool frames (Tools/README.md)
+  const d = e.data; if (!d || d.mct !== 'answer' || !sess || !sess.paper) return;
+  const qid = String(d.q).slice((sess.xid + '_' + sess.reg + '_').length);
+  if (!sess.paper.questions.some(x => x.id === qid) || !toolReady[qid]) return;
+  setAnswer(qid, d.empty ? null : d.answer);
+});
+
+/* ---------------- sync: only when the internet happens to be there; never needed ---------------- */
+async function sync() {
+  if (!sess || !sess.token || !sess.paper || sess.receipt || sess.finished || sess.moved || syncing) return;
+  const T = sess.timing;
+  if (Date.now() - lastSyncTry < (T.sync_every_s || 90) * 1000) return;
+  if (navigator.onLine === false) { setNet(false); lastSyncTry = Date.now() - (T.sync_every_s || 90) * 1000 + 15000; return; }
+  syncing = true; lastSyncTry = Date.now();
+  const wantCopy = sess.ver !== sess.cloudVer && Date.now() - (sess.cloudAt || 0) > (T.cloud_copy_every_s || 180) * 1000;
+  const v = sess.ver;
+  try {
+    const r = await api({action:'sync', xid:sess.xid, reg:sess.reg, device, token:sess.token,
+      info:{answered:sess.paper.questions.filter(answered).length, warnings:sess.warnings, fs:sess.fs, locked:sess.locked},
+      copy:wantCopy ? {answers:sess.answers, answer_times:sess.answer_t, events:sess.events, warnings:sess.warnings, fullscreen_exits:sess.fs} : null});
+    if (r.moved) { sess.moved = true; addEvent('moved', 'the exam continues on another computer'); save(); overlay('moved'); return; }
+    if (r.submitted) { sess.receipt = r.receipt; save(); showDone('Thank you.'); return; }
+    sess.offset = r.now - Date.now();
+    try { localStorage.setItem('mcto_lastT', String(r.now)); } catch (e) {}
+    if (r.timing.end_ms !== T.end_ms) { const m = Math.round((r.timing.end_ms - T.end_ms) / 60000); if (m) toast(m > 0 ? 'The invigilator gave you ' + m + ' more minute' + (m === 1 ? '' : 's') + '.' : 'Your time was changed by the invigilator.'); }
+    sess.timing = r.timing;
+    if (r.copied) { sess.cloudVer = v; sess.cloudAt = Date.now(); }
+    sess.announce = r.announce; showAnnounce(); save(); cloudText();
+  } catch (e) {
+    if (e.code === 'LOGIN') { addEvent('sync', 'server did not accept this laptop'); }
+  } finally { syncing = false; }
+}
+
+/* ---------------- finishing + submitting ---------------- */
+$('#bFinish').onclick = () => {
+  const P = sess.paper, left = P.questions.map((q, i) => answered(q) ? null : i + 1).filter(Boolean);
+  confirmBox('Finish the exam?', `You have answered <b>${P.questions.length - left.length} of ${P.questions.length}</b> questions.` + (left.length ? `<br>Not answered: <b>${left.join(', ')}</b>.` : '') + '<br><br>After you finish, you <b>cannot change</b> any answer. You will need the internet to send your answers.', 'Yes, finish my exam', () => finish('student'), 3);
+};
+function finish(reason) {
+  if (sess.finished) return;
+  sess.finished = {t:trustedNow(), reason}; addEvent('finished', reason === 'time_up' ? 'time is up' : 'finished by the student'); save();
+  showFinishing(); trySubmit();
+}
+function record() {           // the same format as the hall server (mark.js reads both)
+  const P = sess.paper;
+  return {format:'mct-response-1', mode:'online', exam:P.exam.id, hall:P.exam.hall, student:{reg:sess.reg, name:sess.student.name},
+    submit_reason:sess.finished ? sess.finished.reason : 'student', warnings:sess.warnings, fullscreen_exits:sess.fs,
+    question_order:P.questions.map(q => q.id), answers:sess.answers, answer_times:sess.answer_t, events:sess.events,
+    online:{finished_local:sess.finished ? new Date(sess.finished.t).toISOString() : null, flags:(sess.clock_flags || []).slice()}};
+}
+async function trySubmit() {
+  if (!sess || !sess.finished || sess.receipt || trySubmit.busy) return;
+  if (navigator.onLine === false) { setNet(false); $('#fState').textContent = 'No internet yet. Connect to Wi-Fi; your answers will be sent by themselves.'; return; }
+  trySubmit.busy = true; $('#fState').textContent = 'Sending…'; $('#bRetry').disabled = true;
+  try {
+    const R = record();
+    const r = await api({action:'submit', xid:sess.xid, reg:sess.reg, device, token:sess.token,
+      response:{reason:R.submit_reason, answers:R.answers, answer_times:R.answer_times, events:R.events, warnings:R.warnings, fullscreen_exits:R.fullscreen_exits,
+                question_order:R.question_order, finished_local:sess.finished.t, clock_flags:R.online.flags}}, 3);
+    sess.receipt = r.receipt; save(); showDone(sess.finished.reason === 'time_up' ? 'Time was up, so your answers were submitted automatically.' : 'Thank you.');
+  } catch (e) {
+    $('#fState').textContent = e instanceof NetErr ? 'No internet yet. Connect to Wi-Fi; your answers will be sent by themselves.' : 'Not sent: ' + e.message + ' Please tell the invigilator.';
+  } finally { trySubmit.busy = false; $('#bRetry').disabled = false; }
+}
+$('#bRetry').onclick = trySubmit;
+setInterval(() => { if (sess && sess.finished && !sess.receipt && navigator.onLine !== false) trySubmit(); }, 10000);
+function showFinishing() {
+  overlay(null); show('finishing'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  $('#fTitle').textContent = sess.finished.reason === 'time_up' ? 'Time is up' : 'Your exam is finished';
+  $('#fMsg').textContent = sess.finished.reason === 'time_up' ? 'Answers can no longer be changed.' : 'Answers can no longer be changed.';
+  $('#timer').textContent = 'Sending'; setNet(navigator.onLine && online !== false);
+}
+/* ---------------- secret invigilator backup: hotkey (set by the instructor) + unlock code -> signed file for a USB stick ---------------- */
+function isHotkey(e) {
+  if (!sess || !sess.paper) return false;
+  const hk = String(sess.paper.settings.backup_hotkey || 'Ctrl+Shift+Y').toUpperCase().split('+').map(x => x.trim());
+  const key = hk[hk.length - 1];
+  return e.ctrlKey === hk.includes('CTRL') && e.shiftKey === hk.includes('SHIFT') && e.altKey === hk.includes('ALT') && String(e.key).toUpperCase() === key;
+}
+function onHotkey(e) { if (isHotkey(e)) { e.preventDefault(); e.stopPropagation(); backupBox(); } }
+document.addEventListener('keydown', onHotkey, true);
+function backupBox() {
+  $('#mBox').innerHTML = `<h2>Backup copy (invigilator)</h2><p>Type the <b>unlock code</b> from the dashboard. A file with this student's answers is saved to the Downloads folder; copy it to the USB stick and upload it on the dashboard.</p><p><input id="bkCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="font-size:22px;padding:8px 12px;width:180px;letter-spacing:3px"></p><div class="row"><button class="btn" id="mNo">Cancel</button><button class="btn go" id="mYes">Save the backup file</button></div>`;
+  $('#modal').style.display = 'flex'; setTimeout(() => $('#bkCode').focus(), 50);
+  $('#mNo').onclick = () => $('#modal').style.display = 'none';
+  $('#mYes').onclick = saveBackup; $('#bkCode').onkeydown = e => { if (e.key === 'Enter') saveBackup(); };
+}
+const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+async function saveBackup() {
+  const code = ($('#bkCode').value || '').trim(), enc = new TextEncoder();
+  if (hex(await crypto.subtle.digest('SHA-256', enc.encode(code + '|' + sess.reg))) !== sess.paper.unlock_hash) { toast('Wrong code.'); addEvent('backup_fail', 'wrong code for the backup hotkey'); save(); return; }
+  const R = record(); R.online.backup_saved = new Date(trustedNow()).toISOString(); R.online.backup_while = sess.finished ? 'after finishing' : 'DURING the exam';
+  const data = JSON.stringify(R);
+  const key = await crypto.subtle.importKey('raw', enc.encode(code), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+  const file = {format:'mct-backup-1', exam:R.exam, hall:R.hall, reg:R.student.reg, saved:R.online.backup_saved, data, sig:hex(await crypto.subtle.sign('HMAC', key, enc.encode(data)))};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], {type:'application/json'}));
+  a.download = (sess.xid + '_' + sess.reg).replace(/[^A-Za-z0-9_-]/g, '_') + '_backup.json'; launching = Date.now(); a.click();
+  addEvent('backup', 'backup file saved by the invigilator (' + R.online.backup_while + ')'); save();
+  $('#modal').style.display = 'none'; toast('Backup file saved to Downloads.');
+}
+function showDone(msg) {
+  overlay(null); show('done'); $('#dMsg').textContent = msg; $('#dReceipt').textContent = sess.receipt || ''; setWho(); showAnnounce(); cloudText();
+  try { Object.keys(localStorage).filter(k => k.startsWith('lct_v1_exam_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // shared lab PCs: leave no circuits behind
+  if (sess.paper) { sess.paper = null; sess.answers = {}; save(); }        // receipt kept; answers are online now
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  $('#timer').textContent = 'Done'; $('#timer').classList.remove('low');
+}
+$('#bAnother').onclick = () => confirmBox('Log in as another student?', 'Only do this when the invigilator tells you.', 'Yes', () => { LS.del('sess'); sess = null; location.reload(); });
+function confirmBox(title, html, yes, fn, waitS) {
+  $('#mBox').innerHTML = `<h2>${title}</h2><p>${html}</p><div class="row"><button class="btn" id="mNo">No, go back</button><button class="btn fin" id="mYes">${esc(yes)}</button></div>`;
+  $('#modal').style.display = 'flex';
+  const y = $('#mYes'); let n = waitS || 0;
+  const tick = () => { if (n > 0) { y.disabled = true; y.textContent = yes + ' (' + n + ')'; n--; setTimeout(tick, 1000); } else { y.disabled = false; y.textContent = yes; } };
+  tick();
+  $('#mNo').onclick = () => $('#modal').style.display = 'none';
+  y.onclick = () => { $('#modal').style.display = 'none'; fn(); };
+}
+
+/* ---------------- one-second tick: timer, time-up, sync ---------------- */
+setInterval(() => {
+  if (!sess || !sess.paper || sess.receipt) return;
+  if (sess.finished) return;
+  const left = Math.max(0, timeLeft() / 1000);
+  const m = Math.floor(left / 60), s = Math.floor(left % 60);
+  $('#timer').textContent = (m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  $('#timer').classList.toggle('low', left < 300);
+  if (left <= 0) { finish('time_up'); return; }
+  sync();
+}, 1000);
+
+/* ---------------- Wi-Fi button: opens the Windows network list; leaving full screen for it is not a warning ---------------- */
+$('#bWifi').onclick = () => {
+  netUntil = Date.now() + 120000;
+  if (sess && sess.paper && !sess.finished && !sess.receipt) { addEvent('network', 'used the Connect to Wi-Fi button'); save(); overlay('network'); }
+  launching = Date.now();                                      // opening a Windows link must not ask "Leave site?"
+  const a = document.createElement('a'); a.href = 'ms-availablenetworks:'; a.click();     // Windows 10/11 Wi-Fi list (the browser may ask "Open…?": allow it)
+};
+
+/* ---------------- overlays ---------------- */
+function overlay(kind) {
+  const o = $('#overlay');
+  if (!kind) { o.style.display = 'none'; o.dataset.k = ''; return; }
+  if (o.dataset.k === kind) return;
+  o.dataset.k = kind;
+  const who = sess && sess.student ? `<div class="who2">${esc(sess.student.name)} · ${esc(sess.student.reg)}</div>` : '';
+  const P = sess && sess.paper;
+  const T = {
+    approval:['Waiting for the invigilator', 'You already started this exam on another computer or browser. The invigilator must allow you to continue here. Raise your hand. Your answers that reached the internet will be restored.<br><br>This page needs the internet until the invigilator allows it.', ''],
+    moved:['This exam continues on another computer', 'The invigilator allowed you to continue on another computer, so this one is closed.', ''],
+    locked:['Your exam is locked', 'Reason: <b>' + esc(sess && sess.locked) + '</b>.<br>Raise your hand. The invigilator will type the unlock code here. Your answers are kept.', '<div><input id="ovCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div><button class="btn go" id="ovBtn">Unlock</button>'],
+    enter:['Ready to start', 'The exam runs in full screen. Leaving full screen is recorded as a warning' + (P && P.settings.max_fullscreen_exits ? ' (after ' + P.settings.max_fullscreen_exits + ' times the exam locks)' : '') + '.<br>To connect to the internet, always use <b>Connect to Wi-Fi</b> at the bottom right: that is <b>not</b> a warning.', '<button class="btn go" id="ovBtn">Start the exam in full screen</button>'],
+    fullscreen:['You left full screen', 'This has been recorded (' + (sess ? sess.fs : '?') + ' of ' + (P ? P.settings.max_fullscreen_exits || '∞' : '?') + ' allowed). The exam stays hidden until you go back to full screen.', '<button class="btn go" id="ovBtn">Return to full screen</button>'],
+    network:['Connecting to the internet', 'This is <b>not</b> a warning. The questions are hidden while you connect. Your time keeps running.<ol><li>The Windows Wi-Fi list opens at the bottom right (if your browser asks “Open…?”, click <b>Open</b>).</li><li>If nothing opens: press the <b>Windows key + A</b> and click <b>Wi-Fi</b>.</li><li>Choose the network and connect, then come back here.</li></ol>', '<button class="btn go" id="ovBtn">Back to the exam</button>']
+  }[kind];
+  $('#ovBox').innerHTML = `<h2>${T[0]}</h2><p>${T[1]}</p>${T[2]}${who}`;
+  o.style.display = 'flex';
+  const b = $('#ovBtn');
+  if (b && kind === 'locked') b.onclick = unlock;
+  else if (b) b.onclick = () => { netUntil = 0; entered = true; goFull(); setTimeout(() => { o.dataset.k = ''; route(); }, 300); };
+}
+async function unlock() {
+  const code = ($('#ovCode').value || '').trim();
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + '|' + sess.reg))), b => b.toString(16).padStart(2, '0')).join('');
+  if (h !== sess.paper.unlock_hash) { toast('Wrong unlock code.'); addEvent('unlock_fail', 'wrong unlock code'); save(); return; }
+  addEvent('unlocked', 'unlocked by the invigilator (' + sess.locked + ')'); sess.locked = ''; sess.fs = 0; sess.ver++; save();
+  overlay(null); entered = true; goFull(); setTimeout(route, 300);
+}
+
+/* ---------------- full screen + exam-room rules (all recorded on this laptop, sent with the answers) ---------------- */
+async function goFull() { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); } catch (e) {} }
+function examActive() { return !!(sess && sess.paper && !sess.finished && !sess.receipt && !sess.moved); }
+function warn(kind, detail) {
+  if (!examActive()) return;
+  sess.warnings++; addEvent('warning', kind + (detail ? ': ' + detail : ''));
+  if (kind === 'left full screen') {
+    sess.fs++;
+    const mx = sess.paper.settings.max_fullscreen_exits;
+    if (mx && sess.fs >= mx && !sess.locked) { sess.locked = 'left full screen ' + sess.fs + ' times'; addEvent('locked', sess.locked); }
+  }
+  sess.ver++; save();
+}
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) { entered = true; route(); return; }
+  if (!examActive() || !sess.paper.settings.fullscreen_required || !entered) return;
+  if (Date.now() < netUntil) { addEvent('network', 'left full screen to connect to the internet'); save(); overlay('network'); return; }
+  warn('left full screen'); $('#overlay').dataset.k = ''; route();
+});
+let lastHidden = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden && examActive() && Date.now() > netUntil && Date.now() - lastHidden > 5000) { lastHidden = Date.now(); warn('left the exam window'); } });
+window.addEventListener('blur', () => setTimeout(() => {
+  if (!examActive() || Date.now() < netUntil || document.hasFocus() || (document.activeElement && document.activeElement.tagName === 'IFRAME')) return;   // clicking into a tool frame is fine
+  if (Date.now() - lastHidden > 5000) { lastHidden = Date.now(); warn('switched to another window'); }
+}, 50));
+document.addEventListener('contextmenu', e => e.preventDefault());
+['copy', 'cut'].forEach(t => document.addEventListener(t, e => { if (examActive()) e.preventDefault(); }));
+document.addEventListener('paste', e => { if (examActive()) { e.preventDefault(); toast('Pasting is not allowed in the exam.'); warn('tried to paste text'); } });
+document.addEventListener('keydown', e => {
+  const k = e.key, c = e.ctrlKey || e.metaKey;
+  if (k === 'F12' || (c && e.shiftKey && 'IJCK'.includes(k.toUpperCase())) || (c && k.toUpperCase() === 'U')) { e.preventDefault(); if (examActive()) warn('tried to open developer tools', k); return; }
+  if (c && 'PS'.includes(k.toUpperCase())) { e.preventDefault(); return; }
+});
+let launching = 0;
+window.addEventListener('beforeunload', e => { if (Date.now() - launching > 2000 && (examActive() || (sess && sess.finished && !sess.receipt))) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------------- start ---------------- */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});   // keeps the page working offline after a reload
+setNet(navigator.onLine);
+if (!API) { show('login'); $('#lErr').textContent = 'config.js is missing the exam server address.'; }
+else if (sess && sess.receipt) { showDone('Thank you.'); }
+else if (sess && sess.paper) startExam();
+else { sess = null; show('login'); }
+</script>
+</body>
+</html>

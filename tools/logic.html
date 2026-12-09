@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logic Circuit Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Logic Circuit Tool v0.1 (2026-12-03) - MCT
+  One file, works with no internet. Practice mode (default) and exam mode (open with ?mode=exam).
+  The checker compares BEHAVIOUR (truth table / state table from reset), so any correct circuit passes.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Arial,sans-serif;font-size:14px;color:#1d2430;background:#eef1f5;overflow:hidden}
+header{height:46px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#1f3a5f;color:#fff}
+header h1{font-size:16px;margin:0 10px 0 0;font-weight:600;white-space:nowrap}
+header select{height:30px;font-size:13px;border-radius:4px;border:0;padding:0 6px;max-width:270px}
+.btn{height:30px;padding:0 10px;border:1px solid #c5ccd6;border-radius:4px;background:#fff;color:#1d2430;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f0f4fa}
+header .btn{background:#2c4c78;color:#fff;border-color:#3d5f8f}
+header .btn:hover{background:#3a5f92}
+.btn.primary{background:#1d7a3a;color:#fff;border-color:#1d7a3a;font-weight:600}
+.btn.primary:hover{background:#23913f}
+.btn.on{background:#ffd54f !important;color:#000 !important;border-color:#e0b000 !important}
+.spacer{flex:1}
+#main{position:absolute;top:46px;bottom:40px;left:0;right:0;display:flex}
+#devices{width:205px;flex:none;background:#fff;border-right:1px solid #d5dbe3;display:flex;flex-direction:column}
+#devices input{margin:8px;padding:6px 8px;border:1px solid #c5ccd6;border-radius:4px;font-size:13px}
+#devList{overflow:auto;flex:1;padding:0 6px 8px}
+.cat{font-size:11px;font-weight:700;color:#6a7686;text-transform:uppercase;margin:10px 4px 4px}
+.dev{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:4px;cursor:pointer;user-select:none;line-height:1.15}
+.dev:hover{background:#eef3fb}
+.dev.on{background:#ffe9a8}
+.dev svg{width:46px;height:30px;flex:none}
+.dev svg.ffi .body,.dev svg.ffi .ln{stroke-width:5}
+.dev svg.ffi text{font-size:22px;font-weight:700}
+.dev small{color:#6a7686;font-size:11px}
+#sheetWrap{flex:1;position:relative;overflow:hidden;background:#fbfcfe}
+#sheet{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+#task{width:400px;flex:none;background:#fff;border-left:1px solid #d5dbe3;overflow:auto;padding:12px 14px}
+#task.wide{width:660px}
+#task h2{font-size:17px;margin:0 0 6px}
+#task p{margin:6px 0;line-height:1.4}
+.names{background:#f1f4f8;border-radius:4px;padding:6px 8px;font-size:13px}
+.refbox{border:1px solid #d5dbe3;border-radius:6px;margin:10px 0;overflow:hidden}
+.reftitle{display:flex;align-items:center;justify-content:space-between;background:#f1f4f8;padding:4px 8px;font-size:12px;font-weight:700;color:#4a5666}
+.reftitle .btn{height:24px;font-size:12px;padding:0 8px}
+#refsvg{width:100%;height:270px;display:block;background:#fbfcfe}
+#task.wide #refsvg{height:420px}
+.act{display:flex;gap:8px;flex-wrap:wrap}
+footer{position:absolute;bottom:0;left:0;right:0;height:40px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#fff;border-top:1px solid #d5dbe3}
+footer select{height:30px}
+#status{font-size:13px;color:#4a5666;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;margin-left:8px}
+#status .warn{color:#b3261e;font-weight:600}
+svg text{font-family:"Segoe UI",Arial,sans-serif}
+.part .body{fill:#fff;stroke:#1d2430;stroke-width:2}
+.part .ln{stroke:#1d2430;stroke-width:2;fill:none}
+.part .hit{fill:transparent}
+.part.sel .body{stroke:#1565c0;fill:#e8f1ff}
+.part.sel .hit{fill:rgba(21,101,192,.05);stroke:#1565c0;stroke-dasharray:4 3}
+.part.bad .hit{stroke:#d32f2f;stroke-width:2.5;stroke-dasharray:6 3;fill:rgba(211,47,47,.06)}
+.part .body.b1,.part.sel .body.b1{fill:#ffd9d6}.part .body.b0,.part.sel .body.b0{fill:#d8e6fb}
+.ls{cursor:pointer}
+.pin{fill:transparent;cursor:crosshair}
+.pin:hover{fill:rgba(211,47,47,.5)}
+.wire{fill:none;stroke:#2f5d3a;stroke-width:2;stroke-linejoin:round}
+.wire.v1{stroke:#d32f2f}.wire.v0{stroke:#1565c0}.wire.vx{stroke:#9aa3ad}
+.wire.sel{stroke-width:4.5}
+.wire.fail{stroke:#ef6c00 !important;stroke-width:3;stroke-dasharray:9 5}
+.fbadge circle{fill:#ef6c00;stroke:#fff;stroke-width:2}.fbadge text{fill:#fff;font:bold 18px sans-serif;pointer-events:none}
+#routeWarn{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;display:none;background:#fff3e0;border:2px solid #ef6c00;color:#8a3b00;border-radius:8px;padding:10px 18px;font-size:18px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.15);pointer-events:none;max-width:80%;text-align:center}
+.whit{fill:none;stroke:transparent;stroke-width:10;cursor:crosshair}
+.dot{fill:#2f5d3a}
+.lbl{font-size:12px;fill:#1d2430;font-weight:700}
+.lbl[data-p]{cursor:text}
+.pl{font-size:11px;fill:#1d2430}
+.pv{font-size:13px;font-weight:700;fill:#1d2430}
+.ghost{opacity:.45;pointer-events:none}
+.prev{fill:none;stroke:#d32f2f;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.menu{position:fixed;background:#fff;border:1px solid #c5ccd6;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:4px 0;min-width:190px;display:none;z-index:20}
+.menu div{padding:6px 14px;cursor:pointer}.menu div:hover{background:#eef3fb}
+.menu div.cur{font-weight:700}
+.menu hr{border:0;border-top:1px solid #e3e7ed;margin:4px 0}
+#modal{position:fixed;inset:0;background:rgba(10,20,40,.4);display:none;align-items:center;justify-content:center;z-index:30}
+#modal .box{background:#fff;border-radius:8px;max-width:92vw;max-height:86vh;overflow:auto;padding:18px 22px;min-width:360px}
+#modal h3{margin:0 0 8px}
+table.tt{border-collapse:collapse;margin-top:8px;font-size:13px}
+table.tt th,table.tt td{border:1px solid #cfd6df;padding:3px 9px;text-align:center}
+table.tt th{background:#f1f4f8}
+table.tt th.grp{background:#e4e9f0}
+td.bad{background:#fde2e0;color:#b3261e;font-weight:700}
+td.ok{background:#e3f5e8}
+#rename{position:fixed;display:none;z-index:25;padding:4px 6px;font-size:14px;border:2px solid #1565c0;border-radius:4px;width:110px}
+.score{font-size:20px;font-weight:700;margin:10px 0 6px}
+.good{color:#1d7a3a}.warn{color:#b3261e}
+ul.probs{margin:6px 0;padding-left:20px;color:#b3261e}
+body.exam #modeSel,body.exam #bNew,body.exam #bOpen,body.exam #bSave{display:none}
+body.exam header{height:40px}body.exam #main{top:40px}body.exam #devices{width:170px}
+.part.locked .hit{stroke:#8a96a8;stroke-dasharray:2 2}
+kbd{background:#f1f4f8;border:1px solid #cfd6df;border-radius:3px;padding:0 4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Logic Circuit Tool</h1>
+  <select id="modeSel" title="Choose free drawing or a practice circuit"></select>
+  <span class="spacer"></span>
+  <button class="btn" id="bNew" title="Start a new empty sheet (can be undone)">New</button>
+  <button class="btn" id="bOpen" title="Open a saved circuit file">Open</button>
+  <button class="btn" id="bSave" title="Save this circuit to a file">Save</button>
+  <button class="btn" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+  <button class="btn" id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
+  <button class="btn" id="bRot" title="Rotate the selected part (+ / - keys)">Rotate</button>
+  <button class="btn" id="bDel" title="Delete the selected part or wire (Delete key)">Delete</button>
+  <button class="btn" id="bFit" title="Fit the circuit on screen">Fit</button>
+  <button class="btn" id="bTT" title="Show the truth table / state table of your circuit">Truth table</button>
+  <button class="btn primary" id="bCmp" title="Compare what your circuit gives with what it should give" style="display:none">Compare with expected</button>
+  <button class="btn" id="bHelp">Help</button>
+</header>
+<div id="main">
+  <aside id="devices">
+    <input id="devSearch" placeholder="Search devices..." autocomplete="off">
+    <div id="devList"></div>
+  </aside>
+  <div id="sheetWrap"><svg id="sheet" xmlns="http://www.w3.org/2000/svg"></svg><div id="routeWarn"></div></div>
+  <aside id="task"></aside>
+</div>
+<footer>
+  <button class="btn" id="bPlay" title="Start the simulation">&#9654; Play</button>
+  <button class="btn" id="bPause" title="Pause the clock">&#10074;&#10074; Pause</button>
+  <button class="btn" id="bStop" title="Stop the simulation (flip-flops go back to 0)">&#9632; Stop</button>
+  <button class="btn" id="bStep" title="Give one clock pulse">Step clock</button>
+  <label style="font-size:13px">Clock <select id="hz"><option value="0.5">0.5 Hz</option><option value="1" selected>1 Hz</option><option value="2">2 Hz</option><option value="5">5 Hz</option></select></label>
+  <div id="status"></div>
+</footer>
+<div id="menu" class="menu"></div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<input id="rename" autocomplete="off">
+<input type="file" id="fileIn" accept=".json,.lct" hidden>
+
+<script>
+'use strict';
+/* ====================== BASICS ====================== */
+const G = 10, X = 2;                       // grid size; X = unknown logic value
+const snap = v => Math.round(v / G) * G;
+const $ = s => document.querySelector(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eqL = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+const fmt = v => v === null || v === undefined ? '—' : v === X ? '?' : String(v);
+
+const GATES = ['not','and','or','nand','nor','xor','xnor'];
+const FFS = ['dff','jkff','tff','srff'];
+const NAMES = {ls:'Logic State',probe:'Logic Probe',clock:'Clock',const:'Constant',not:'NOT',and:'AND',or:'OR',nand:'NAND',nor:'NOR',xor:'XOR',xnor:'XNOR',dff:'D flip-flop',jkff:'JK flip-flop',tff:'T flip-flop',srff:'SR flip-flop'};
+const DEVICES = [
+  {t:'ls', name:'Logic State', sub:'input (click to toggle)', cat:'Inputs and outputs'},
+  {t:'probe', name:'Logic Probe', sub:'output', cat:'Inputs and outputs'},
+  {t:'clock', name:'Clock', sub:'clock', cat:'Inputs and outputs'},
+  {t:'const', v:0, name:'Constant 0', sub:'fixed 0', cat:'Inputs and outputs'},
+  {t:'const', v:1, name:'Constant 1', sub:'fixed 1', cat:'Inputs and outputs'},
+  {t:'not', name:'NOT', cat:'Gates'}, {t:'and', name:'AND', cat:'Gates'}, {t:'or', name:'OR', cat:'Gates'},
+  {t:'nand', name:'NAND', cat:'Gates'}, {t:'nor', name:'NOR', cat:'Gates'}, {t:'xor', name:'XOR', cat:'Gates'}, {t:'xnor', name:'XNOR', cat:'Gates'},
+  {t:'dff', name:'D flip-flop', cat:'Flip-flops'}, {t:'jkff', name:'JK flip-flop', cat:'Flip-flops'},
+  {t:'tff', name:'T flip-flop', cat:'Flip-flops'}, {t:'srff', name:'SR flip-flop', cat:'Flip-flops'}
+];
+const FF_IN = {dff:[['d','D',20],['clk','',60]], jkff:[['j','J',20],['clk','',40],['k','K',60]], tff:[['t','T',20],['clk','',60]], srff:[['s','S',20],['clk','',40],['r','R',60]]};
+
+/* ====================== GEOMETRY ====================== */
+// Local shape of each part: width, height, pins (o:1 = output pin).
+function geom(p) {
+  const t = p.t;
+  if (t === 'ls' || t === 'clock') return {w:40, h:20, pins:[{n:'out', x:40, y:10, o:1}]};
+  if (t === 'const') return {w:30, h:20, pins:[{n:'out', x:30, y:10, o:1}]};
+  if (t === 'probe') return {w:30, h:20, pins:[{n:'in', x:0, y:10}]};
+  if (t === 'not') return {w:60, h:20, pins:[{n:'i0', x:0, y:10}, {n:'out', x:60, y:10, o:1}]};
+  if (GATES.includes(t)) {
+    const n = p.n || 2, h = Math.max(40, 20 * n), pins = [];
+    for (let i = 0; i < n; i++) pins.push({n:'i' + i, x:0, y:h / 2 + (i - (n - 1) / 2) * 20});
+    pins.push({n:'out', x:70, y:h / 2, o:1});
+    return {w:70, h, pins};
+  }
+  if (FFS.includes(t)) {
+    const pins = FF_IN[t].map(([n, , y]) => ({n, x:0, y}));
+    pins.push({n:'q', x:80, y:20, o:1}, {n:'qn', x:80, y:60, o:1});
+    if (p.pc) pins.push({n:'pre', x:40, y:-20}, {n:'clr', x:40, y:100});
+    return {w:80, h:80, pins};
+  }
+  return {w:20, h:20, pins:[]};
+}
+function centerOf(g) { return {cx:snap(g.w / 2), cy:snap(g.h / 2)}; }
+// Local point -> sheet point (rotation about a grid point, so pins stay on the grid).
+function xf(p, lx, ly) {
+  const {cx, cy} = centerOf(geom(p));
+  const dx = lx - cx, dy = ly - cy, r = (((p.r || 0) % 360) + 360) % 360;
+  let rx = dx, ry = dy;
+  if (r === 90) { rx = -dy; ry = dx; } else if (r === 180) { rx = -dx; ry = -dy; } else if (r === 270) { rx = dy; ry = -dx; }
+  return {x:p.x + cx + rx, y:p.y + cy + ry};
+}
+const partById = (c, id) => c.parts.find(p => p.id === id);
+const wireById = (c, id) => c.wires.find(w => w.id === id);
+function pinPos(p, n) { const q = geom(p).pins.find(z => z.n === n); return q ? xf(p, q.x, q.y) : null; }
+// A wire end is {p, n} (a part pin) or {w} (joins the net of another wire; the router picks the junction point).
+function refPos(c, r) {
+  if (!r || r.p == null) return null;
+  const p = partById(c, r.p); return p ? pinPos(p, r.n) : null;
+}
+function wirePts(c, w) { const r = routesOf(c).routes.get(w.id); return r && r.pts.length ? r.pts : null; }
+// Right-angle route through the given points.
+function orth(list, mid) {
+  const out = [{x:list[0].x, y:list[0].y}];
+  for (let i = 1; i < list.length; i++) {
+    const A = out[out.length - 1], B = list[i];
+    if (A.x !== B.x && A.y !== B.y) {
+      if (mid) { const m = snap((A.x + B.x) / 2); out.push({x:m, y:A.y}, {x:m, y:B.y}); }
+      else out.push({x:B.x, y:A.y});
+    }
+    out.push({x:B.x, y:B.y});
+  }
+  const r = [out[0]];
+  for (let i = 1; i < out.length; i++) {
+    const q = out[i], l = r[r.length - 1];
+    if (q.x === l.x && q.y === l.y) continue;
+    if (r.length >= 2) {
+      const k = r[r.length - 2];
+      const sameV = k.x === l.x && l.x === q.x && (l.y - k.y) * (q.y - l.y) >= 0;
+      const sameH = k.y === l.y && l.y === q.y && (l.x - k.x) * (q.x - l.x) >= 0;
+      if (sameV || sameH) { r[r.length - 1] = q; continue; }
+    }
+    r.push(q);
+  }
+  return r;
+}
+function plen(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.abs(pts[i].x - pts[i-1].x) + Math.abs(pts[i].y - pts[i-1].y); return L; }
+function pointAt(pts, t) {
+  let L = plen(pts) * t;
+  for (let i = 1; i < pts.length; i++) {
+    const A = pts[i-1], B = pts[i], s = Math.abs(B.x - A.x) + Math.abs(B.y - A.y);
+    if (L <= s || i === pts.length - 1) { const f = s ? Math.min(1, L / s) : 0; return {x:A.x + (B.x - A.x) * f, y:A.y + (B.y - A.y) * f}; }
+    L -= s;
+  }
+  return pts[0];
+}
+function nearestOn(pts, P) {
+  const L = plen(pts); let best = null, acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const A = pts[i-1], B = pts[i], s = Math.abs(B.x - A.x) + Math.abs(B.y - A.y);
+    let q;
+    if (A.x === B.x) { const lo = Math.min(A.y, B.y), hi = Math.max(A.y, B.y); q = {x:A.x, y:Math.min(hi, Math.max(lo, snap(P.y)))}; }
+    else { const lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x); q = {x:Math.min(hi, Math.max(lo, snap(P.x))), y:A.y}; }
+    const d = Math.hypot(q.x - P.x, q.y - P.y);
+    const along = acc + Math.abs(q.x - A.x) + Math.abs(q.y - A.y);
+    if (!best || d < best.d) best = {d, q, t:L ? along / L : 0};
+    acc += s;
+  }
+  return best;
+}
+function partBox(p) {
+  const g = geom(p); const xs = [0, g.w], ys = [0, g.h];
+  g.pins.forEach(q => { xs.push(q.x); ys.push(q.y); });
+  const a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
+  const cs = [[a,c],[b,c],[a,d],[b,d]].map(([u,v]) => xf(p, u, v));
+  return {x0:Math.min(...cs.map(q => q.x)), x1:Math.max(...cs.map(q => q.x)), y0:Math.min(...cs.map(q => q.y)), y1:Math.max(...cs.map(q => q.y)), lx0:a, lx1:b, ly0:c, ly1:d};
+}
+function circuitBounds(c) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  c.parts.forEach(p => { const b = partBox(p); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0 - 18); y1 = Math.max(y1, b.y1); });
+  c.wires.forEach(w => { const pts = wirePts(c, w); if (pts) pts.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
+  if (x0 === Infinity) return {x0:0, y0:0, x1:400, y1:300};
+  return {x0, y0, x1, y1};
+}
+
+/* ====================== AUTO-ROUTER ====================== */
+// Every wire is routed on the 10 px grid: never through a part (or its label), never along a wire of
+// another net (crossing at a right angle is allowed), with as few bends as possible.
+// All wires are re-routed after every change, so existing wires make room for new ones.
+const ROUTE_CACHE = new WeakMap();
+function routeSig(c) { return JSON.stringify([c.parts.map(p => [p.id, p.t, p.x, p.y, p.r || 0, p.n || 0, p.pc ? 1 : 0, p.label != null ? 1 : 0]), c.wires.map(w => [w.id, w.a, w.b])]); }
+function routesOf(c) {
+  const sig = routeSig(c), e = ROUTE_CACHE.get(c);
+  if (e && e.sig === sig) return e.val;
+  const val = routeAll(c); ROUTE_CACHE.set(c, {sig, val}); return val;
+}
+function hasLabelRow(p) { return p.label != null && (p.t === 'ls' || p.t === 'probe' || p.t === 'clock' || FFS.includes(p.t)); }
+function lbox(p) { const b = partBox(p); return {x0:b.x0, x1:b.x1, y0:hasLabelRow(p) ? b.y0 - 20 : b.y0, y1:b.y1}; }
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } }
+    return top;
+  }
+}
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];   // 0,1 = horizontal; 2,3 = vertical
+function routeAll(c) {
+  const sim = new Sim(c);
+  const K = (x, y) => (x + 30000) * 60000 + (y + 30000);
+  const KX = k => Math.floor(k / 60000) - 30000, KY = k => (k % 60000) - 30000;
+  const blocked = new Set(), escape = new Map(), tips = new Set();
+  let gx0 = 0, gy0 = 0, gx1 = 40, gy1 = 30;
+  if (c.parts.length) { gx0 = gy0 = Infinity; gx1 = gy1 = -Infinity; }
+  for (const p of c.parts) {
+    const b = partBox(p), top = hasLabelRow(p) ? b.y0 - 10 : b.y0;
+    const ax = Math.round(b.x0 / G), bx = Math.round(b.x1 / G), ay = Math.round(top / G), by = Math.round(b.y1 / G);
+    for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) blocked.add(K(x, y));
+    gx0 = Math.min(gx0, ax); gx1 = Math.max(gx1, bx); gy0 = Math.min(gy0, ay); gy1 = Math.max(gy1, by);
+  }
+  gx0 -= 8; gy0 -= 8; gx1 += 8; gy1 += 8;
+  for (const p of c.parts) for (const q of geom(p).pins) {   // the cell in front of each pin is kept free if possible
+    const t = xf(p, q.x, q.y), x = Math.round(t.x / G), y = Math.round(t.y / G), net = sim.netOf(p.id + '.' + q.n);
+    tips.add(K(x, y));
+    for (const [dx, dy] of DIRS) { const k = K(x + dx, y + dy); if (!blocked.has(k)) escape.set(k, net); }
+  }
+  let hE, vE, use, netNodes;
+  const mark = (nodes, net) => {
+    for (let i = 0; i < nodes.length; i++) {
+      const [x, y] = nodes[i], k = K(x, y);
+      let m = use.get(k); if (!m) { m = new Map(); use.set(k, m); }
+      let u = m.get(net); if (!u) { u = {h:false, v:false, e:false}; m.set(net, u); }
+      if (i === 0 || i === nodes.length - 1) u.e = true;
+      for (const j of [i - 1, i + 1]) { if (j < 0 || j >= nodes.length) continue; if (nodes[j][1] === y) u.h = true; else u.v = true; }
+      if (i < nodes.length - 1) { const [x2, y2] = nodes[i + 1]; if (y2 === y) hE.set(K(Math.min(x, x2), y), net); else vE.set(K(x, Math.min(y, y2)), net); }
+      if (!netNodes.has(net)) netNodes.set(net, new Set()); netNodes.get(net).add(k);
+    }
+  };
+  const ends = (r, depth = 0) => {
+    const S = new Set();
+    if (r.p != null) { const p = partById(c, r.p), q = p && pinPos(p, r.n); if (q) S.add(K(Math.round(q.x / G), Math.round(q.y / G))); return S; }
+    const n2 = sim.netOf('W' + r.w);
+    (netNodes.get(n2) || new Set()).forEach(k => { const m = use.get(k); if (m && [...m.keys()].every(o => o === n2) && !tips.has(k)) S.add(k); });
+    const tw = wireById(c, r.w);
+    if (tw && depth < 20) for (const rr of [tw.a, tw.b]) ends(rr, depth + 1).forEach(k => S.add(k));
+    return S;
+  };
+  const routeOne = w => {
+    const net = sim.netOf('W' + w.id), S = ends(w.a), T = ends(w.b);
+    if (!S.size || !T.size) return null;
+    for (const k of S) if (T.has(k)) return [[KX(k), KY(k)]];
+    const dist = new Map(), prev = new Map(), h = new Heap();
+    for (const k of S) { dist.set(k * 5, 0); h.push(0, k * 5); }
+    let goal = null, guard = 0;
+    while (h.size && guard++ < 400000) {
+      const [dc, st] = h.pop();
+      if (dc > dist.get(st)) continue;
+      const k = Math.floor(st / 5), d = st % 5 - 1;
+      if (T.has(k)) { goal = st; break; }
+      const x = KX(k), y = KY(k), m = use.get(k);
+      const crossingHere = !!m && [...m.keys()].some(o => o !== net);
+      for (let nd = 0; nd < 4; nd++) {
+        if (d >= 0 && (nd ^ 1) === d) continue;            // no U-turns
+        if (crossingHere && d >= 0 && nd !== d) continue;   // go straight through a crossing
+        const nx = x + DIRS[nd][0], ny = y + DIRS[nd][1];
+        if (nx < gx0 || nx > gx1 || ny < gy0 || ny > gy1) continue;
+        const nk = K(nx, ny), isGoal = T.has(nk);
+        if (blocked.has(nk) && !isGoal) continue;
+        const horiz = nd < 2, eo = (horiz ? hE : vE).get(horiz ? K(Math.min(x, nx), y) : K(x, Math.min(y, ny)));
+        if (eo !== undefined && eo !== net) continue;       // never run along another net's wire
+        let cost = eo === net ? 0.4 : 1, cross = false, bad = false;
+        const m2 = use.get(nk);
+        if (m2) for (const [o, u] of m2) { if (o === net) continue; if (u.e || (horiz ? u.h : u.v)) { bad = true; break; } cross = true; }
+        if (bad || (cross && isGoal)) continue;
+        if (cross) cost += 2;
+        if (d >= 0 && nd !== d) cost += 3;                   // bends cost extra
+        const en = escape.get(nk); if (en !== undefined && en !== net && !isGoal) cost += 6;
+        const ns = nk * 5 + nd + 1, nv = dc + cost;
+        if (nv < (dist.has(ns) ? dist.get(ns) : Infinity)) { dist.set(ns, nv); prev.set(ns, st); h.push(nv, ns); }
+      }
+    }
+    if (goal === null) return null;
+    const nodes = []; let s = goal;
+    while (s !== undefined) { const k = Math.floor(s / 5); nodes.push([KX(k), KY(k)]); s = prev.get(s); }
+    nodes.reverse(); mark(nodes, net); return nodes;
+  };
+  const fallbackEnd = r => { if (r.p != null) return refPos(c, r); const tw = wireById(c, r.w); return tw ? fallbackEnd(tw.a) : null; };
+  const attempt = order => {
+    hE = new Map(); vE = new Map(); use = new Map(); netNodes = new Map();
+    const routes = new Map(), failed = [];
+    for (const w of order) {
+      const nodes = routeOne(w);
+      if (nodes) routes.set(w.id, {pts:orth(nodes.map(([x, y]) => ({x:x * G, y:y * G})), false)});
+      else { failed.push(w); const A = fallbackEnd(w.a), B = fallbackEnd(w.b); routes.set(w.id, {pts:A && B ? orth([A, B], true) : [], fail:true}); }
+    }
+    const dots = [];
+    for (const [net, set] of netNodes) for (const k of set) {
+      const x = KX(k), y = KY(k);
+      let deg = [hE.get(K(x - 1, y)), hE.get(K(x, y)), vE.get(K(x, y - 1)), vE.get(K(x, y))].filter(v => v === net).length;
+      if (tips.has(k)) deg++;
+      if (deg >= 3) dots.push({x:x * G, y:y * G});
+    }
+    return {routes, dots, fails:failed.length, failed};
+  };
+  let best = attempt(c.wires);
+  if (best.fails) {   // second try: route the failed wires first
+    const ids = new Set(best.failed.map(w => w.id));
+    const alt = attempt([...best.failed, ...c.wires.filter(w => !ids.has(w.id))]);
+    if (alt.fails < best.fails) best = alt;
+  }
+  return best;
+}
+
+/* ====================== SIMULATION ENGINE ====================== */
+function gateEval(t, a) {
+  let r;
+  if (t === 'not') r = a[0];
+  else if (t === 'and' || t === 'nand') r = a.includes(0) ? 0 : a.every(v => v === 1) ? 1 : X;
+  else if (t === 'or' || t === 'nor') r = a.includes(1) ? 1 : a.every(v => v === 0) ? 0 : X;
+  else r = a.includes(X) ? X : a.reduce((x, y) => x ^ y, 0);
+  if (t === 'not' || t === 'nand' || t === 'nor' || t === 'xnor') r = r === X ? X : 1 - r;
+  return r;
+}
+class Sim {
+  // c = circuit (used live, not copied); st = {ff:{id:{q, lc}}, clk} keeps flip-flop states between rebuilds.
+  constructor(c, st) {
+    this.c = c; this.st = st || {ff:{}, clk:0}; if (!this.st.ff) this.st.ff = {};
+    const P = new Map();
+    const find = k => { if (!P.has(k)) { P.set(k, k); return k; } let r = k; while (P.get(r) !== r) r = P.get(r); let x = k; while (P.get(x) !== r) { const n = P.get(x); P.set(x, r); x = n; } return r; };
+    const uni = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) P.set(ra, rb); };
+    const pk = (id, n) => id + '.' + n;
+    for (const p of c.parts) for (const q of geom(p).pins) find(pk(p.id, q.n));
+    const wids = new Set(c.wires.map(w => w.id));
+    for (const w of c.wires) {
+      find('W' + w.id);
+      for (const r of [w.a, w.b]) {
+        if (r.w != null) { if (wids.has(r.w)) uni('W' + w.id, 'W' + r.w); }
+        else if (P.has(pk(r.p, r.n))) uni('W' + w.id, pk(r.p, r.n));
+      }
+    }
+    const idx = new Map(); let nn = 0;
+    for (const k of P.keys()) { const r = find(k); if (!idx.has(r)) idx.set(r, nn++); }
+    this.nn = nn; this.netOf = k => P.has(k) ? idx.get(find(k)) : -1;
+    this.v = new Array(nn).fill(X);
+    const N = (p, n) => this.netOf(pk(p.id, n));
+    this.srcs = []; this.gates = []; this.ffs = []; this.probes = []; this.ls = [];
+    const drv = new Array(nn).fill(0), drvParts = Array.from({length:nn}, () => []);
+    const addDrv = (net, p) => { drv[net]++; drvParts[net].push(p.id); };
+    for (const p of c.parts) {
+      if (p.t === 'ls' || p.t === 'const' || p.t === 'clock') { const o = N(p, 'out'); this.srcs.push({p, o}); addDrv(o, p); if (p.t === 'ls') this.ls.push(p); }
+      else if (p.t === 'probe') this.probes.push({p, i:N(p, 'in')});
+      else if (GATES.includes(p.t)) { const ins = geom(p).pins.filter(q => !q.o).map(q => N(p, q.n)); const o = N(p, 'out'); this.gates.push({p, ins, o}); addDrv(o, p); }
+      else if (FFS.includes(p.t)) {
+        const f = {p, clk:N(p, 'clk'), q:N(p, 'q'), qn:N(p, 'qn'), pre:p.pc ? N(p, 'pre') : -1, clr:p.pc ? N(p, 'clr') : -1, ins:{}};
+        FF_IN[p.t].forEach(([n]) => { if (n !== 'clk') f.ins[n] = N(p, n); });
+        this.ffs.push(f); addDrv(f.q, p); addDrv(f.qn, p);
+        if (!this.st.ff[p.id]) this.st.ff[p.id] = {q:0, lc:null};
+      }
+    }
+    // Problems (shown in red; they don't stop the simulation)
+    const probs = [];
+    const add = (msg, ids) => { let e = probs.find(x => x.msg === msg); if (!e) { e = {msg, parts:[]}; probs.push(e); } ids.forEach(i => { if (!e.parts.includes(i)) e.parts.push(i); }); };
+    for (let n = 0; n < nn; n++) if (drv[n] > 1) add('Two outputs are wired together', drvParts[n]);
+    for (const g of this.gates) if (g.ins.some(n => drv[n] === 0)) add('Gate input not connected', [g.p.id]);
+    for (const f of this.ffs) {
+      if (Object.values(f.ins).some(n => drv[n] === 0)) add('Flip-flop input not connected', [f.p.id]);
+      if (drv[f.clk] === 0) add('Flip-flop clock not connected', [f.p.id]);
+    }
+    for (const pr of this.probes) if (drv[pr.i] === 0) add('Logic Probe not connected', [pr.p.id]);
+    const byIn = new Map();
+    this.gates.forEach((g, i) => g.ins.forEach(n => { if (!byIn.has(n)) byIn.set(n, []); byIn.get(n).push(i); }));
+    const col = new Array(this.gates.length).fill(0), loop = new Set();
+    const dfs = i => { col[i] = 1; for (const j of (byIn.get(this.gates[i].o) || [])) { if (col[j] === 1) { loop.add(this.gates[j].p.id); loop.add(this.gates[i].p.id); } else if (col[j] === 0) dfs(j); } col[i] = 2; };
+    this.gates.forEach((g, i) => { if (!col[i]) dfs(i); });
+    if (loop.size) add('Feedback loop through gates only (use a flip-flop)', [...loop]);
+    const seen = {};
+    for (const p of c.parts) if (p.t === 'ls' || p.t === 'probe') {
+      const k = (p.label || '').trim().toUpperCase();
+      if (!k) add('A Logic State or Logic Probe has no name', [p.id]);
+      else if (seen[k]) add('Two parts have the same name "' + p.label + '"', [p.id, seen[k]]);
+      else seen[k] = p.id;
+    }
+    this.problems = probs;
+  }
+  evalComb() {
+    const V = this.v, st = this.st; V.fill(X);
+    for (const s of this.srcs) V[s.o] = s.p.t === 'clock' ? st.clk : (s.p.v ? 1 : 0);
+    for (const f of this.ffs) { const q = st.ff[f.p.id].q; V[f.q] = q; V[f.qn] = q === X ? X : 1 - q; }
+    const n = this.gates.length;
+    for (let pass = 0; pass < n + 2; pass++) {
+      let ch = false;
+      for (const g of this.gates) { const v = gateEval(g.p.t, g.ins.map(i => V[i])); if (V[g.o] !== v) { V[g.o] = v; ch = true; } }
+      if (!ch) break;
+    }
+  }
+  next(f) {
+    const V = this.v, q = this.st.ff[f.p.id].q, I = k => V[f.ins[k]], inv = v => v === X ? X : 1 - v;
+    switch (f.p.t) {
+      case 'dff': return I('d');
+      case 'tff': { const t = I('t'); return t === X ? X : t ? inv(q) : q; }
+      case 'jkff': { const j = I('j'), k = I('k'); if (j === X || k === X) return X; if (j && k) return inv(q); if (j) return 1; if (k) return 0; return q; }
+      case 'srff': { const s = I('s'), r = I('r'); if (s === X || r === X || (s && r)) return X; if (s) return 1; if (r) return 0; return q; }
+    }
+    return X;
+  }
+  // Settle all values. Flip-flops trigger on the RISING clock edge. PRE/CLR are active-low; unconnected = inactive.
+  settle(edges = true) {
+    const st = this.st, V = this.v;
+    for (let round = 0; round < 80; round++) {
+      this.evalComb();
+      let ch = false;
+      for (const f of this.ffs) if (f.p.pc) {
+        const s = st.ff[f.p.id]; let q = s.q;
+        if (V[f.clr] === 0) q = 0; else if (V[f.pre] === 0) q = 1;
+        if (q !== s.q) { s.q = q; ch = true; }
+      }
+      if (ch) continue;
+      const trig = [];
+      for (const f of this.ffs) { const s = st.ff[f.p.id], c = V[f.clk]; if (edges && s.lc === 0 && c === 1) trig.push(f); s.lc = c; }
+      if (!trig.length) break;
+      const nx = trig.map(f => this.next(f));
+      trig.forEach((f, i) => { const asy = f.p.pc && (V[f.clr] === 0 || V[f.pre] === 0); if (!asy) st.ff[f.p.id].q = nx[i]; });
+    }
+  }
+  read(label) { const pr = this.probes.find(x => eqL(x.p.label, label)); return pr ? this.v[pr.i] : null; }
+  setLS(label, v) { this.ls.forEach(p => { if (eqL(p.label, label)) p.v = v; }); }
+  ffKey() { return this.ffs.map(f => this.st.ff[f.p.id].q).join(''); }
+  valOfKey(k) { const n = this.netOf(k); return n < 0 ? null : this.v[n]; }
+}
+
+/* ====================== CHECKER (same code for practice and exam marking) ====================== */
+function ruleCheck(c, rules) {
+  const out = []; if (!rules) return out;
+  const io = ['ls','probe','clock','const'];
+  if (rules.allowed) {
+    const bad = c.parts.filter(p => !io.includes(p.t) && !rules.allowed.includes(p.t));
+    if (bad.length) out.push({msg:'Only ' + rules.allowed.map(t => NAMES[t]).join(', ') + ' allowed. Not allowed here: ' + [...new Set(bad.map(p => NAMES[p.t]))].join(', ') + '.', parts:bad.map(p => p.id)});
+  }
+  if (rules.maxGates) { const n = c.parts.filter(p => GATES.includes(p.t)).length; if (n > rules.maxGates) out.push({msg:'Use at most ' + rules.maxGates + ' gates (you used ' + n + ').', parts:[]}); }
+  if (rules.ff) { const bad = c.parts.filter(p => FFS.includes(p.t) && p.t !== rules.ff); if (bad.length) out.push({msg:'Use ' + NAMES[rules.ff] + 's only.', parts:bad.map(p => p.id)}); }
+  return out;
+}
+// Power up with every flip-flop = powerUp, apply reset (if any), then for each step: set inputs, read outputs, clock pulse, read outputs.
+function runPath(c, spec, inputs, outputs, powerUp, path) {
+  const cc = clone(c), st = {ff:{}, clk:0}, s = new Sim(cc, st);
+  const rl = spec.reset ? spec.reset.input : null, act = spec.reset ? spec.reset.active : 0;
+  inputs.forEach(l => s.setLS(l, 0));
+  if (rl) s.setLS(rl, 1 - act);
+  s.ffs.forEach(f => { st.ff[f.p.id].q = powerUp; });
+  s.settle(false);
+  if (rl) { s.setLS(rl, act); s.settle(); s.setLS(rl, 1 - act); s.settle(); }
+  const after = outputs.map(o => s.read(o));
+  let last = null;
+  for (const combo of path) {
+    inputs.forEach((l, i) => s.setLS(l, combo[i])); s.settle();
+    const pre = outputs.map(o => s.read(o));
+    st.clk = 1; s.settle(); st.clk = 0; s.settle();
+    last = {pre, post:outputs.map(o => s.read(o))};
+  }
+  return {after, last, key:s.ffKey()};
+}
+function checkCircuit(ref, stu, spec) {
+  spec = spec || {};
+  const res = {problems:[], rules:[], rows:[], seq:false, ok:0, total:0, inputs:[], outputs:[], resetRow:null};
+  const rs = new Sim(clone(ref)), ss = new Sim(clone(stu));
+  res.problems = ss.problems.map(p => ({msg:p.msg, parts:p.parts.slice()}));
+  const rl = spec.reset ? spec.reset.input : null;
+  const inputs = rs.ls.map(p => p.label).filter(l => !eqL(l, rl));
+  const outputs = rs.probes.map(x => x.p.label);
+  res.inputs = inputs; res.outputs = outputs;
+  const seq = rs.ffs.length > 0; res.seq = seq;
+  const missing = [];
+  inputs.concat(rl ? [rl] : []).forEach(l => { if (!ss.ls.some(p => eqL(p.label, l))) missing.push('a Logic State named ' + l); });
+  outputs.forEach(l => { if (!ss.probes.some(x => eqL(x.p.label, l))) missing.push('a Logic Probe named ' + l); });
+  if (seq && !stu.parts.some(p => p.t === 'clock')) missing.push('a Clock');
+  if (missing.length) res.problems.unshift({msg:'Your circuit needs ' + missing.join(', ') + '.', parts:[]});
+  res.rules = ruleCheck(stu, spec.rules);
+  const combos = [];
+  for (let m = 0; m < (1 << inputs.length); m++) combos.push(inputs.map((_, i) => (m >> (inputs.length - 1 - i)) & 1));
+  const cmp = (e, g) => { res.total++; if (e === g && e !== X) { res.ok++; return true; } return false; };
+  if (!seq) {
+    const r = new Sim(clone(ref)), s = new Sim(clone(stu));
+    for (const combo of combos) {
+      inputs.forEach((l, i) => { r.setLS(l, combo[i]); s.setLS(l, combo[i]); });
+      r.settle(); s.settle();
+      const exp = outputs.map(o => r.read(o)), got = outputs.map(o => s.read(o));
+      res.rows.push({inp:combo, exp, got, okc:exp.map((e, i) => cmp(e, got[i]))});
+    }
+  } else {
+    const run = (c, pu, path) => runPath(c, spec, inputs, outputs, pu, path);
+    const start = run(ref, 0, []);
+    if (rl) {   // reset check: must work from any power-up state (tested with all 0 and all 1)
+      const g0 = run(stu, 0, []).after, g1 = run(stu, 1, []).after;
+      const got = start.after.map((e, i) => g1[i] === e ? g0[i] : g1[i]);
+      const okc = start.after.map((e, i) => { res.total++; const k = g0[i] === e && g1[i] === e; if (k) res.ok++; return k; });
+      res.resetRow = {exp:start.after, got, okc};
+    }
+    const seen = new Set([start.key]), queue = [[]];
+    while (queue.length && res.rows.length < 64) {
+      const path = queue.shift();
+      for (const combo of combos) {
+        const p2 = path.concat([combo]), r = run(ref, 0, p2), s = run(stu, 0, p2);
+        res.rows.push({inp:combo, pre:r.last.pre, post:r.last.post, gpre:s.last.pre, gpost:s.last.post,
+          okPre:r.last.pre.map((e, i) => cmp(e, s.last.pre[i])), okPost:r.last.post.map((e, i) => cmp(e, s.last.post[i]))});
+        if (!seen.has(r.key)) { seen.add(r.key); queue.push(p2); }
+      }
+    }
+  }
+  res.score = res.total ? res.ok / res.total : 0;
+  return res;
+}
+
+// Like checkCircuit, but if inputs/outputs are not named as asked, tries pairing the student's
+// unmatched names with the missing ones and keeps the best result (with a warning to rename).
+function permutations(arr, k) {
+  const out = [];
+  const rec = (cur, rest) => { if (cur.length === k) { out.push(cur.slice()); return; } rest.forEach((x, i) => { cur.push(x); rec(cur, rest.filter((_, j) => j !== i)); cur.pop(); }); };
+  rec([], arr); return out;
+}
+function gradeCircuit(ref, stu, spec) {
+  spec = spec || {};
+  const base = checkCircuit(ref, stu, spec);
+  const rs = new Sim(clone(ref));
+  const has = (arr, l) => arr.some(x => eqL(x, l));
+  const sLS = stu.parts.filter(p => p.t === 'ls').map(p => p.label), sPR = stu.parts.filter(p => p.t === 'probe').map(p => p.label);
+  const eIn = rs.ls.map(p => p.label), eOut = rs.probes.map(x => x.p.label);
+  const missIn = eIn.filter(l => !has(sLS, l)), spareIn = sLS.filter(l => !has(eIn, l));
+  const missOut = eOut.filter(l => !has(sPR, l)), spareOut = sPR.filter(l => !has(eOut, l));
+  const canIn = missIn.length > 0 && spareIn.length >= missIn.length, canOut = missOut.length > 0 && spareOut.length >= missOut.length;
+  if (!canIn && !canOut) return base;
+  const pIn = canIn ? permutations(spareIn, missIn.length) : [[]], pOut = canOut ? permutations(spareOut, missOut.length) : [[]];
+  if (pIn.length * pOut.length > 400) return base;
+  let best = null, bestMap = null;
+  for (const a of pIn) for (const b of pOut) {
+    const s2 = clone(stu), map = [];
+    a.forEach((sp, i) => { s2.parts.find(p => p.t === 'ls' && p.label === sp).label = missIn[i]; map.push(sp + ' → ' + missIn[i]); });
+    b.forEach((sp, i) => { s2.parts.find(p => p.t === 'probe' && p.label === sp).label = missOut[i]; map.push(sp + ' → ' + missOut[i]); });
+    const r = checkCircuit(ref, s2, spec);
+    if (!best || r.score > best.score) { best = r; bestMap = map; }
+  }
+  if (!best || best.score <= base.score) return base;
+  best.problems.unshift({msg:'Your inputs/outputs are not named as the question asks. To mark it, they were matched as ' + bestMap.join(', ') + '. Rename them so the marking is certain.', parts:[]});
+  best.renamed = bestMap;
+  return best;
+}
+
+/* ====================== DRAWING (SVG strings) ====================== */
+function partSVG(p, o = {}) {
+  const g = geom(p), {cx, cy} = centerOf(g), b = partBox(p), t = p.t;
+  const val = o.val || (() => null);
+  const cls = 'part' + (o.sel ? ' sel' : '') + (o.bad ? ' bad' : '') + (p.lock ? ' locked' : '');
+  let s = `<g class="${cls}" data-p="${esc(p.id)}" transform="translate(${p.x},${p.y}) rotate(${p.r || 0},${cx},${cy})">`;
+  s += `<rect class="hit" x="${b.lx0 - 4}" y="${b.ly0 - 4}" width="${b.lx1 - b.lx0 + 8}" height="${b.ly1 - b.ly0 + 8}" rx="3"/>`;
+  if (GATES.includes(t)) {
+    const h = g.h;
+    if (t === 'not') s += `<path class="ln" d="M0 10 H10 M54 10 H60"/><path class="body" d="M10 -2 L46 10 L10 22 Z"/><circle class="body" cx="50" cy="10" r="4"/>`;
+    else {
+      const kind = (t === 'and' || t === 'nand') ? 'and' : (t === 'or' || t === 'nor') ? 'or' : 'xor';
+      const inv = t === 'nand' || t === 'nor' || t === 'xnor';
+      g.pins.filter(q => !q.o).forEach(q => {
+        const f = q.y / h, xe = kind === 'and' ? 10 : kind === 'or' ? 10 + 24 * f * (1 - f) : 4 + 24 * f * (1 - f);
+        s += `<path class="ln" d="M0 ${q.y} H${xe.toFixed(1)}"/>`;
+      });
+      if (kind === 'and') s += `<path class="body" d="M10 0 H30 C62 0 62 ${h} 30 ${h} H10 Z"/>`;
+      else if (kind === 'or') s += `<path class="body" d="M10 0 Q34 0 54 ${h/2} Q34 ${h} 10 ${h} Q22 ${h/2} 10 0 Z"/>`;
+      else s += `<path class="body" d="M12 0 Q36 0 54 ${h/2} Q36 ${h} 12 ${h} Q24 ${h/2} 12 0 Z"/><path class="ln" d="M4 0 Q16 ${h/2} 4 ${h}"/>`;
+      s += inv ? `<circle class="body" cx="58" cy="${h/2}" r="4"/><path class="ln" d="M62 ${h/2} H70"/>` : `<path class="ln" d="M54 ${h/2} H70"/>`;
+    }
+  } else if (FFS.includes(t)) {
+    s += `<path class="ln" d="M70 20 H80 M70 60 H80"/>`;
+    FF_IN[t].forEach(([n, lab, y]) => { s += `<path class="ln" d="M0 ${y} H10"/>`; });
+    s += `<rect class="body" x="10" y="0" width="60" height="80"/>`;
+    FF_IN[t].forEach(([n, lab, y]) => {
+      if (n === 'clk') s += `<path class="ln" d="M10 ${y-6} L19 ${y} L10 ${y+6}"/>`;
+      else s += `<text class="pl" x="14" y="${y+4}">${lab}</text>`;
+    });
+    s += `<text class="pl" x="66" y="24" text-anchor="end">Q</text><text class="pl" x="66" y="64" text-anchor="end" text-decoration="overline">Q</text>`;
+    if (p.pc) s += `<path class="ln" d="M40 -20 V-8 M40 100 V88"/><circle class="body" cx="40" cy="-4" r="4"/><circle class="body" cx="40" cy="84" r="4"/>` +
+                   `<text class="pl" x="40" y="13" text-anchor="middle">PRE</text><text class="pl" x="40" y="75" text-anchor="middle">CLR</text>`;
+  } else if (t === 'ls') {
+    const v = p.v ? 1 : 0;
+    s += `<path class="ln" d="M30 10 H40"/><rect class="body ls ${o.running ? 'b' + v : ''}" x="0" y="0" width="30" height="20" rx="3"/><text class="pv ls" x="15" y="15" text-anchor="middle">${v}</text>`;
+  } else if (t === 'clock') {
+    s += `<path class="ln" d="M30 10 H40"/><rect class="body" x="0" y="0" width="30" height="20" rx="3"/><path class="ln" style="stroke-width:1.5" d="M4 15 H9 V5 H15 V15 H21 V5 H26"/>`;
+  } else if (t === 'const') {
+    s += `<path class="ln" d="M20 10 H30"/><rect class="body" x="0" y="0" width="20" height="20"/><text class="pv" x="10" y="15" text-anchor="middle">${p.v ? 1 : 0}</text>`;
+  } else if (t === 'probe') {
+    const v = o.running ? val('in') : null;
+    s += `<path class="ln" d="M0 10 H10"/><circle class="body ${v === 1 ? 'b1' : v === 0 ? 'b0' : ''}" cx="20" cy="10" r="10"/><text class="pv" x="20" y="15" text-anchor="middle">${o.running ? fmt(v) : ''}</text>`;
+  }
+  if (o.interactive) g.pins.forEach(q => { s += `<circle class="pin" data-p="${esc(p.id)}" data-n="${q.n}" cx="${q.x}" cy="${q.y}" r="5"/>`; });
+  s += '</g>';
+  if (p.label && (t === 'ls' || t === 'probe' || t === 'clock' || FFS.includes(t)))
+    s += `<text class="lbl" x="${(b.x0 + b.x1) / 2}" y="${b.y0 - 6}" text-anchor="middle"${o.interactive ? ` data-p="${esc(p.id)}"` : ' pointer-events="none"'}>${esc(p.label)}</text>`;
+  return s;
+}
+function wiresSVG(c, o = {}) {
+  const R = routesOf(c);
+  let s = '', dots = '';
+  for (const w of c.wires) {
+    const r = R.routes.get(w.id); if (!r || !r.pts.length) continue;
+    const d = 'M' + r.pts.map(q => q.x + ' ' + q.y).join(' L');
+    const v = o.netVal ? o.netVal('W' + w.id) : null;
+    s += `<path class="wire${v === 1 ? ' v1' : v === 0 ? ' v0' : v === X ? ' vx' : ''}${o.sel === w.id ? ' sel' : ''}${r.fail ? ' fail' : ''}" d="${d}"/>`;
+    if (o.interactive) s += `<path class="whit" data-w="${esc(w.id)}" d="${d}"/>`;
+  }
+  R.dots.forEach(q => { dots += `<circle class="dot" cx="${q.x}" cy="${q.y}" r="3.5"/>`; });
+  // warning badge in the middle of every wire that has no clear path
+  let badges = '';
+  if (o.interactive) for (const w of c.wires) {
+    const r = R.routes.get(w.id); if (!r || !r.fail || r.pts.length < 2) continue;
+    let L = 0; for (let i = 1; i < r.pts.length; i++) L += Math.abs(r.pts[i].x - r.pts[i-1].x) + Math.abs(r.pts[i].y - r.pts[i-1].y);
+    let h = L / 2, m = r.pts[0];
+    for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i-1], b = r.pts[i], l = Math.abs(b.x - a.x) + Math.abs(b.y - a.y); if (h <= l) { const t = l ? h / l : 0; m = {x:a.x + (b.x - a.x) * t, y:a.y + (b.y - a.y) * t}; break; } h -= l; }
+    badges += `<g class="fbadge"><title>No clear path for this wire. Move parts apart to give it room.</title><circle cx="${m.x}" cy="${m.y}" r="13"/><text x="${m.x}" y="${m.y + 6}" text-anchor="middle">!</text></g>`;
+  }
+  return s + dots + badges;
+}
+const DEFS = `<defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="0.8" fill="#c3cbd6"/></pattern></defs>`;
+function staticSVG(svgEl, c, pad = 30) {   // read-only drawing, fitted to the box
+  const b = circuitBounds(c);
+  svgEl.setAttribute('viewBox', `${b.x0 - pad} ${b.y0 - pad} ${b.x1 - b.x0 + 2 * pad} ${b.y1 - b.y0 + 2 * pad}`);
+  let s = wiresSVG(c);
+  c.parts.forEach(p => { s += partSVG(p); });
+  svgEl.innerHTML = s;
+}
+
+/* ====================== PRACTICE SET ====================== */
+// Builder: parts [id, type, x, y, extra]; wires [from, to]. A wire end ['W', wireIndex] = joins an earlier wire.
+// (Old corner points after the ends are ignored: the auto-router draws every wire.)
+function mk(parts, wires) {
+  const c = {parts:parts.map(([id, t, x, y, e]) => Object.assign({id, t, x, y, r:0}, e || {})), wires:[]};
+  const conv = r => r[0] === 'W' ? {w:'w' + r[1]} : {p:r[0], n:r[1]};
+  wires.forEach(([a, b], i) => c.wires.push({id:'w' + i, a:conv(a), b:conv(b)}));
+  return c;
+}
+const PRACTICE = [
+  {id:'p1', title:'Half adder', spec:{},
+   text:'Draw the half adder shown below. It adds two bits A and B. S is the sum and C is the carry.',
+   ref:mk([['a','ls',60,80,{v:0,label:'A'}],['b','ls',60,140,{v:0,label:'B'}],['x','xor',200,80],['n','and',200,160],['s','probe',330,90,{label:'S'}],['c','probe',330,170,{label:'C'}]],
+     [[['a','out'],['x','i0']], [['b','out'],['x','i1'],[[160,150],[160,110]]], [['W',0,130,90],['n','i0'],[[130,170]]], [['W',1,150,150],['n','i1'],[[150,190]]],
+      [['x','out'],['s','in']], [['n','out'],['c','in']]])},
+  {id:'p2', title:'2-to-1 multiplexer', spec:{},
+   text:'Draw the 2-to-1 multiplexer shown below. When S = 0 the output Y follows I0; when S = 1 it follows I1.',
+   ref:mk([['i0','ls',40,60,{v:0,label:'I0'}],['i1','ls',40,140,{v:0,label:'I1'}],['s','ls',40,220,{v:0,label:'S'}],['n','not',120,220],['a1','and',230,60],['a2','and',230,140],['o','or',360,100],['y','probe',480,110,{label:'Y'}]],
+     [[['i0','out'],['a1','i0']], [['i1','out'],['a2','i0']], [['s','out'],['n','i0']], [['n','out'],['a1','i1'],[[200,230],[200,90]]],
+      [['W',2,100,230],['a2','i1'],[[100,190],[210,190],[210,170]]], [['a1','out'],['o','i0'],[[330,80],[330,110]]], [['a2','out'],['o','i1'],[[340,160],[340,130]]], [['o','out'],['y','in']]])},
+  {id:'p3', title:'Full adder', spec:{},
+   text:'Draw the full adder shown below. It adds A, B and the carry-in Cin. S is the sum and Cout is the carry-out.',
+   ref:mk([['a','ls',40,60,{v:0,label:'A'}],['b','ls',40,120,{v:0,label:'B'}],['ci','ls',40,300,{v:0,label:'Cin'}],['x1','xor',200,60],['x2','xor',330,70],['a1','and',330,180],['a2','and',330,250],['o','or',460,220],['s','probe',590,80,{label:'S'}],['co','probe',590,230,{label:'Cout'}]],
+     [[['a','out'],['x1','i0']], [['b','out'],['x1','i1'],[[150,130],[150,90]]], [['x1','out'],['x2','i0']], [['ci','out'],['x2','i1'],[[300,310],[300,100]]],
+      [['W',0,120,70],['a1','i0'],[[120,190]]], [['W',1,140,130],['a1','i1'],[[140,210]]], [['W',2,290,80],['a2','i0'],[[290,260]]], [['W',3,200,310],['a2','i1'],[[200,280]]],
+      [['x2','out'],['s','in']], [['a1','out'],['o','i0'],[[430,200],[430,230]]], [['a2','out'],['o','i1'],[[440,270],[440,250]]], [['o','out'],['co','in']]])},
+  {id:'p4', title:'XOR from NAND gates', spec:{rules:{allowed:['nand']}},
+   text:'Draw the circuit shown below. It makes an XOR gate (F = A XOR B) from four NAND gates. Rule: use NAND gates only.',
+   ref:mk([['a','ls',40,60,{v:0,label:'A'}],['b','ls',40,190,{v:0,label:'B'}],['n1','nand',160,120],['n2','nand',300,60],['n3','nand',300,190],['n4','nand',440,130],['f','probe',570,140,{label:'F'}]],
+     [[['a','out'],['n2','i0']], [['b','out'],['n3','i0']], [['W',0,120,70],['n1','i0'],[[120,130]]], [['W',1,120,200],['n1','i1'],[[120,150]]],
+      [['n1','out'],['n2','i1'],[[260,140],[260,90]]], [['W',4,260,140],['n3','i1'],[[260,220]]], [['n2','out'],['n4','i0'],[[400,80],[400,140]]], [['n3','out'],['n4','i1'],[[410,210],[410,160]]], [['n4','out'],['f','in']]])},
+  {id:'p5', title:'2-bit counter (JK)', spec:{reset:{input:'CLR', active:0}, rules:{ff:'jkff'}},
+   text:'Draw the 2-bit synchronous up counter shown below (00 → 01 → 10 → 11 → 00). Both flip-flops use the same Clock. Connect a Logic State named CLR to both CLR pins. CLR = 0 resets the counter to 00; set CLR = 1 to count. Rule: use JK flip-flops.',
+   ref:mk([['c1','const',130,110,{v:1}],['c2','const',130,150,{v:1}],['clk','clock',60,130,{label:'CLK'}],['f0','jkff',200,100,{pc:true,label:'FF0'}],['f1','jkff',400,100,{pc:true,label:'FF1'}],
+           ['clr','ls',130,230,{v:1,label:'CLR'}],['q1','probe',540,110,{label:'Q1'}],['q0','probe',320,40,{label:'Q0'}]],
+     [[['c1','out'],['f0','j']], [['c2','out'],['f0','k']], [['clk','out'],['f0','clk']], [['W',2,120,140],['f1','clk'],[[120,320],[380,320],[380,140]]],
+      [['f0','q'],['f1','j']], [['W',4,340,120],['f1','k'],[[340,160]]], [['W',4,300,120],['q0','in'],[[300,50]]], [['f1','q'],['q1','in']],
+      [['clr','out'],['f0','clr'],[[240,240]]], [['W',8,240,240],['f1','clr'],[[440,240]]]])}
+];
+
+/* ====================== APP STATE ====================== */
+const params = new URLSearchParams(location.search);
+const EXAM = params.get('mode') === 'exam';
+// Exam mode (embedded in the exam page): ?mode=exam&q=Q8&parts=and,or,not&in=A,B,C&out=F&clk=CLK
+const EQ = EXAM ? (params.get('q') || 'q') : null;
+const plist = k => (params.get(k) || '').split(',').map(x => x.trim()).filter(Boolean);
+const EX_PARTS = EXAM ? plist('parts') : [], EX_IN = EXAM ? plist('in') : [], EX_OUT = EXAM ? plist('out') : [], EX_CLK = EXAM ? params.get('clk') : null;
+// Expected behaviour (the question restated, not a solution): exp=F:00010111;G:...  or  seq=Q1Q0:00,01,10,11,00 with reset=CLR:0
+const EX_EXP = EXAM ? params.get('exp') : null, EX_SEQ = EXAM ? params.get('seq') : null, EX_RST = EXAM ? params.get('reset') : null;
+if (EXAM) document.body.classList.add('exam');
+const svg = $('#sheet');
+let circ = {parts:[], wires:[]}, nextId = 1, mode = EXAM ? 'exam' : 'free';
+const hist = [], redoStack = [];
+const ui = {sel:null, placing:null, ghost:null, drawing:null, drag:null, pan:null, view:{x:-40, y:-40, s:1}, bad:new Set(), lastClick:null, lastRC:null};
+const sim = {running:false, paused:false, st:{ff:{}, clk:0}, timer:null, engine:null};
+const practice = () => PRACTICE.find(p => p.id === mode);
+
+function storeKey() { return EXAM ? 'lct_v1_exam_' + EQ : 'lct_v1_' + mode; }
+function persist() { try { localStorage.setItem(storeKey(), JSON.stringify(circ)); } catch (e) {} if (EXAM && parent !== window) { parent.postMessage({lct:EQ, circuit:circ}, '*');
+  parent.postMessage({mct:'answer', q:EQ, answer:circ, empty:!circ.parts.some(p => !p.lock) && !circ.wires.length}, '*'); } }   // common tool message (Tools/README.md)
+function normalize(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const parts = Array.isArray(c.parts) ? c.parts.filter(p => p && NAMES[p.t] && isFinite(p.x) && isFinite(p.y)) : [];
+  const cref = r => r.p != null ? {p:r.p, n:r.n} : {w:r.w};
+  const wires = Array.isArray(c.wires) ? c.wires.filter(w => w && w.a && w.b).map(w => ({id:w.id, a:cref(w.a), b:cref(w.b)})) : [];
+  const out = {parts, wires};
+  fixDangling(out);
+  let m = 0; [...parts, ...wires].forEach(o => { const k = /^[pw](\d+)$/.exec(o.id); if (k) m = Math.max(m, +k[1]); });
+  nextId = m + 1;
+  return out;
+}
+function loadMode() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) {}
+  circ = normalize(c);
+  if (EXAM && !circ.parts.length) placeExamIO();
+  hist.length = 0; redoStack.length = 0; ui.sel = null; ui.bad = new Set(); ui.drawing = null;
+  stopSim(); renderTask(); fit(); render();
+}
+function placeExamIO() {
+  const L = (t, label, x, y) => { const p = {id:'p' + (nextId++), t, x, y, r:0, label, lock:true}; if (t === 'ls') p.v = 0; circ.parts.push(p); };
+  EX_IN.forEach((n, i) => L('ls', n, 40, 40 + i * 80));
+  if (EX_CLK) L('clock', EX_CLK, 40, 40 + EX_IN.length * 80);
+  EX_OUT.forEach((n, i) => L('probe', n, 620, 40 + i * 80));
+  persist();
+}
+function refValid(c, r, selfId) {
+  if (r.p != null) { const p = partById(c, r.p); return !!p && geom(p).pins.some(q => q.n === r.n); }
+  return r.w !== selfId && !!wireById(c, r.w);
+}
+function fixDangling(c) {
+  for (let k = 0; k < 50; k++) {
+    const before = c.wires.length;
+    c.wires = c.wires.filter(w => refValid(c, w.a, w.id) && refValid(c, w.b, w.id));
+    if (c.wires.length === before) break;
+  }
+}
+function pushHist(s) { hist.push(s || JSON.stringify(circ)); if (hist.length > 150) hist.shift(); redoStack.length = 0; }
+function undo() { if (!hist.length) return; redoStack.push(JSON.stringify(circ)); circ = JSON.parse(hist.pop()); ui.sel = null; changed(); }
+function redo() { if (!redoStack.length) return; hist.push(JSON.stringify(circ)); circ = JSON.parse(redoStack.pop()); ui.sel = null; changed(); }
+function changed() { fixDangling(circ); persist(); ui.bad = new Set(); if (sim.running) rebuildSim(); render(); }
+
+function nextLabel(kind) {
+  const used = new Set(circ.parts.map(p => (p.label || '').toUpperCase()));
+  const P = practice();   // in practice mode, use the names the question expects first
+  if (P && (kind === 'ls' || kind === 'probe' || kind === 'clock'))
+    for (const rp of P.ref.parts) if (rp.t === kind && rp.label && !used.has(rp.label.toUpperCase())) return rp.label;
+  if (kind === 'ls') { for (const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!used.has(L)) return L; }
+  if (kind === 'probe') { for (const L of ['F','G','H','Y','Z']) if (!used.has(L)) return L; for (let i = 1;; i++) if (!used.has('OUT' + i)) return 'OUT' + i; }
+  if (kind === 'clock') { if (!used.has('CLK')) return 'CLK'; for (let i = 2;; i++) if (!used.has('CLK' + i)) return 'CLK' + i; }
+  for (let i = 0;; i++) if (!used.has('FF' + i)) return 'FF' + i;
+}
+function newPart(dev, x, y, r) {
+  const p = {id:'p' + (nextId++), t:dev.t, x, y, r:r || 0};
+  if (GATES.includes(dev.t) && dev.t !== 'not') p.n = 2;
+  if (dev.t === 'const') p.v = dev.v;
+  if (dev.t === 'ls') { p.v = 0; p.label = nextLabel('ls'); }
+  if (dev.t === 'probe') p.label = nextLabel('probe');
+  if (dev.t === 'clock') p.label = nextLabel('clock');
+  if (FFS.includes(dev.t)) { p.label = nextLabel('ff'); p.pc = true; }   // PRE/CLR pins shown by default (right-click to hide)
+  return p;
+}
+function deleteWire(c, id) {
+  const kids = c.wires.filter(w => w.a.w === id || w.b.w === id).map(w => w.id);
+  c.wires = c.wires.filter(w => w.id !== id);
+  kids.forEach(k => deleteWire(c, k));
+}
+function deletePart(c, id) {
+  if (c.parts.some(p => p.id === id && p.lock)) { flash('This input/output is part of the question and cannot be deleted.'); return; }
+  c.wires.filter(w => w.a.p === id || w.b.p === id).map(w => w.id).forEach(k => deleteWire(c, k));
+  c.parts = c.parts.filter(p => p.id !== id);
+}
+
+/* ====================== SIMULATION CONTROLS ====================== */
+function rebuildSim() { sim.engine = new Sim(circ, sim.st); sim.engine.settle(); }
+function startTimer() {
+  stopTimer();
+  const hz = parseFloat($('#hz').value) || 1;
+  sim.timer = setInterval(() => { sim.st.clk = sim.st.clk ? 0 : 1; if (sim.engine) sim.engine.settle(); render(); }, 500 / hz);
+}
+function stopTimer() { if (sim.timer) clearInterval(sim.timer); sim.timer = null; }
+function play() { if (!sim.running) { sim.running = true; sim.st = {ff:{}, clk:0}; } sim.paused = false; rebuildSim(); startTimer(); render(); }
+function pause() { if (!sim.running) return; sim.paused = true; stopTimer(); render(); }
+function stopSim() { sim.running = false; sim.paused = false; stopTimer(); sim.st = {ff:{}, clk:0}; sim.engine = null; render(); }
+function stepClock() {
+  if (!sim.running) { sim.running = true; sim.st = {ff:{}, clk:0}; rebuildSim(); }
+  sim.paused = true; stopTimer();
+  sim.st.clk = 1; sim.engine.settle(); sim.st.clk = 0; sim.engine.settle(); render();
+}
+
+/* ====================== RENDER ====================== */
+function render() {
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 600, v = ui.view;
+  svg.setAttribute('viewBox', `${v.x} ${v.y} ${W / v.s} ${H / v.s}`);
+  const nv = sim.running && sim.engine ? k => sim.engine.valOfKey(k) : null;
+  let s = DEFS + `<rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)"/>`;
+  s += wiresSVG(circ, {interactive:true, netVal:nv, sel:ui.sel && ui.sel.w});
+  const bad = new Set(ui.bad);
+  if (sim.running && sim.engine) sim.engine.problems.forEach(pr => pr.parts.forEach(id => bad.add(id)));
+  for (const p of circ.parts) s += partSVG(p, {interactive:true, sel:ui.sel && ui.sel.p === p.id, bad:bad.has(p.id), running:sim.running, val:nv ? n => nv(p.id + '.' + n) : null});
+  if (ui.placing && ui.ghost) s += `<g class="ghost">${partSVG(ui.ghost)}</g>`;
+  if (ui.drawing && ui.drawing.from && ui.drawing.end) {
+    const A = ui.drawing.from, B = ui.drawing.end;
+    s += `<path class="prev" d="M${A.x} ${A.y} L${B.x} ${B.y}"/>`;
+  }
+  svg.innerHTML = s;
+  // buttons + status
+  $('#bPlay').classList.toggle('on', sim.running && !sim.paused);
+  $('#bPause').classList.toggle('on', sim.running && sim.paused);
+  let st;
+  if (ui.placing) st = `Click on the sheet to place <b>${esc(ui.placing.name)}</b>. <kbd>+</kbd>/<kbd>-</kbd> rotate. Right-click to stop placing.`;
+  else if (ui.drawing) st = 'Click another pin (or a wire) to connect. The route is drawn automatically. Right-click to cancel.';
+  else st = 'Pick a device on the left and click on the sheet. Click a pin to start a wire. Right-click a part for options; double right-click deletes.';
+  if (sim.running && sim.engine && sim.engine.problems.length)
+    st = `<span class="warn">⚠ ${esc(sim.engine.problems.map(p => p.msg).join('; '))}</span> (red boxes)`;
+  else if (sim.running) st = (sim.paused ? 'Simulation paused. ' : 'Simulation running. ') + 'Click a Logic State to change it. ' + st;
+  const nf = routesOf(circ).fails, rw = $('#routeWarn');
+  rw.style.display = nf ? 'block' : 'none';
+  if (nf) rw.textContent = '⚠ ' + (nf === 1 ? 'One wire has' : nf + ' wires have') + ' no clear path (orange dashes with !). Move parts apart to give ' + (nf === 1 ? 'it' : 'them') + ' room.';
+  if (!ui.drawing && !ui.placing && nf)
+    st = '<span class="warn">⚠ ' + (nf === 1 ? 'A wire has' : nf + ' wires have') + ' no clear path (orange dashes). Move parts apart.</span> ' + st;
+  if (ui.flash) { st = '<span class="warn">⚠ ' + esc(ui.flash) + '</span> ' + st; ui.flash = null; }
+  $('#status').innerHTML = st;
+}
+function fit() {
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 600;
+  if (!circ.parts.length) { ui.view = {x:-40, y:-40, s:1}; return; }
+  const b = circuitBounds(circ), bw = b.x1 - b.x0 + 120, bh = b.y1 - b.y0 + 120;
+  const s = Math.min(2, Math.max(0.3, Math.min(W / bw, H / bh)));
+  ui.view = {s, x:(b.x0 + b.x1) / 2 - W / s / 2, y:(b.y0 + b.y1) / 2 - H / s / 2};
+}
+
+/* ====================== DEVICE LIST ====================== */
+function renderDevices() {
+  const q = $('#devSearch').value.trim().toLowerCase();
+  let s = '', cat = '';
+  DEVICES.forEach((d, i) => {
+    if (EXAM && EX_PARTS.length && !EX_PARTS.includes(d.t)) return;
+    if (q && !(d.name + ' ' + (d.sub || '') + ' ' + d.t).toLowerCase().includes(q)) return;
+    if (d.cat !== cat) { cat = d.cat; s += `<div class="cat">${cat}</div>`; }
+    const p = Object.assign({id:'i', x:0, y:0, r:0}, {t:d.t, v:d.v, n:2, pc:FFS.includes(d.t)});
+    const b = partBox(p);
+    s += `<div class="dev${ui.placing === d ? ' on' : ''}" data-i="${i}"><svg class="${FFS.includes(d.t) ? 'ffi' : ''}" viewBox="${b.x0 - 4} ${b.y0 - 4} ${b.x1 - b.x0 + 8} ${b.y1 - b.y0 + 8}">${partSVG(p)}</svg><div>${d.name}${d.sub ? '<br><small>' + d.sub + '</small>' : ''}</div></div>`;
+  });
+  $('#devList').innerHTML = s;
+}
+$('#devList').addEventListener('click', e => {
+  const el = e.target.closest('.dev'); if (!el) return;
+  const d = DEVICES[+el.dataset.i];
+  if (ui.placing === d) { stopPlacing(); return; }
+  ui.placing = d; ui.drawing = null; ui.ghost = Object.assign(newPartTemplate(d), {x:-9999, y:-9999});
+  renderDevices(); render();
+});
+function newPartTemplate(d) { const p = {id:'ghost', t:d.t, x:0, y:0, r:0}; if (d.t === 'const') p.v = d.v; if (GATES.includes(d.t) && d.t !== 'not') p.n = 2; if (FFS.includes(d.t)) p.pc = true; return p; }
+function stopPlacing() { ui.placing = null; ui.ghost = null; renderDevices(); render(); }
+$('#devSearch').addEventListener('input', renderDevices);
+
+/* ====================== MOUSE + KEYBOARD ====================== */
+function wpt(e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return {x:r.x, y:r.y}; }
+function startPan(e) { ui.pan = {cx:e.clientX, cy:e.clientY, vx:ui.view.x, vy:ui.view.y}; svg.setPointerCapture(e.pointerId); }
+function finishWire(b) {
+  const d = ui.drawing; ui.drawing = null;
+  const same = (b.p != null && b.p === d.a.p && b.n === d.a.n) || (b.w != null && b.w === d.a.w);
+  if (same) { render(); return; }
+  pushHist();
+  circ.wires.push({id:'w' + (nextId++), a:d.a, b});
+  changed();
+}
+// If a part sits on top of another one, move it to the nearest free spot (keeps one grid row between parts for wires).
+function freeSpot(p) {
+  const others = circ.parts.filter(q => q.id !== p.id).map(lbox);
+  const fits = () => { const b = lbox(p); return !others.some(o => b.x0 < o.x1 + 10 && b.x1 + 10 > o.x0 && b.y0 < o.y1 + 10 && b.y1 + 10 > o.y0); };
+  if (fits()) return;
+  const ox = p.x, oy = p.y;
+  for (let r = 1; r < 40; r++) {
+    let best = null;
+    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      p.x = ox + dx * G; p.y = oy + dy * G;
+      if (fits()) { const d = dx * dx + dy * dy; if (!best || d < best.d) best = {d, x:p.x, y:p.y}; }
+    }
+    if (best) { p.x = best.x; p.y = best.y; return; }
+  }
+  p.x = ox; p.y = oy;
+}
+svg.addEventListener('pointerdown', e => {
+  // preventDefault below stops the browser moving keyboard focus, so do it by hand: otherwise Delete/Ctrl+Z
+  // go to the exam page around this tool (iframe) or stay in the search box / rename box.
+  window.focus();
+  const ae = document.activeElement; if (ae && ae !== document.body && ae.blur) ae.blur();
+  hideMenu();
+  if (e.button === 2) return;
+  const w = wpt(e), tg = e.target;
+  const pinEl = tg.closest('.pin'), partEl = tg.closest('.part'), wEl = tg.closest('.whit');
+  if (e.button === 1 || (e.button === 0 && e.shiftKey)) { e.preventDefault(); startPan(e); return; }
+  if (e.button !== 0) return;
+  e.preventDefault();   // no native text selection or drag, which can swallow the mouse-up
+  const lblEl = tg.closest('.lbl[data-p]');
+  if (lblEl && !ui.placing && !ui.drawing) {   // name label: double-click renames
+    const p = partById(circ, lblEl.dataset.p), now = Date.now();
+    const dbl = ui.lastLbl && ui.lastLbl.id === p.id && now - ui.lastLbl.t < 400;
+    ui.lastLbl = dbl ? null : {id:p.id, t:now}; ui.sel = {p:p.id}; render();
+    if (dbl) openRename(p, e.clientX, e.clientY);
+    return;
+  }
+  if (ui.placing) {
+    pushHist();
+    const p = newPart(ui.placing, ui.ghost.x, ui.ghost.y, ui.ghost.r);
+    freeSpot(p); circ.parts.push(p); ui.sel = {p:p.id}; changed(); return;
+  }
+  if (ui.drawing) {   // the route is chosen automatically; clicking empty space does nothing
+    if (pinEl) finishWire({p:pinEl.dataset.p, n:pinEl.dataset.n});
+    else if (wEl) finishWire({w:wEl.dataset.w});
+    return;
+  }
+  if (pinEl) {
+    const p = partById(circ, pinEl.dataset.p);
+    ui.drawing = {a:{p:p.id, n:pinEl.dataset.n}, from:pinPos(p, pinEl.dataset.n), end:{x:snap(w.x), y:snap(w.y)}}; render(); return;
+  }
+  if (partEl) {
+    const p = partById(circ, partEl.dataset.p);
+    ui.sel = {p:p.id};
+    ui.drag = {id:p.id, ox:w.x - p.x, oy:w.y - p.y, x0:p.x, y0:p.y, moved:false, snap:JSON.stringify(circ), cx:e.clientX, cy:e.clientY};
+    svg.setPointerCapture(e.pointerId); render(); return;
+  }
+  if (wEl) { const wr = wireById(circ, wEl.dataset.w); const nb = nearestOn(wirePts(circ, wr), w); ui.drawing = {a:{w:wr.id}, from:nb.q, end:nb.q}; render(); return; }
+  ui.sel = null; startPan(e); render();
+});
+svg.addEventListener('pointermove', e => {
+  const w = wpt(e);
+  if (ui.pan) { ui.view.x = ui.pan.vx - (e.clientX - ui.pan.cx) / ui.view.s; ui.view.y = ui.pan.vy - (e.clientY - ui.pan.cy) / ui.view.s; render(); return; }
+  if (ui.placing && ui.ghost) { const g = geom(ui.ghost); ui.ghost.x = snap(w.x - g.w / 2); ui.ghost.y = snap(w.y - g.h / 2); render(); return; }
+  if (ui.drawing) {
+    const pinEl = e.target.closest && e.target.closest('.pin');
+    let end = {x:snap(w.x), y:snap(w.y)};
+    if (pinEl) { const p = partById(circ, pinEl.dataset.p); const q = p && pinPos(p, pinEl.dataset.n); if (q) end = q; }
+    ui.drawing.end = end; render(); return;
+  }
+  if (ui.drag) {
+    const d = ui.drag, p = partById(circ, d.id); if (!p) return;
+    if (Math.abs(e.clientX - d.cx) + Math.abs(e.clientY - d.cy) > 4) d.moved = true;
+    const nx = snap(w.x - d.ox), ny = snap(w.y - d.oy);
+    if (d.moved && (nx !== p.x || ny !== p.y)) { p.x = nx; p.y = ny; render(); }
+  }
+});
+svg.addEventListener('pointerup', e => {
+  if (ui.pan) { ui.pan = null; return; }
+  if (!ui.drag) return;
+  const d = ui.drag; ui.drag = null;
+  const p = partById(circ, d.id); if (!p) return;
+  if (p.x !== d.x0 || p.y !== d.y0) { freeSpot(p); pushHist(d.snap); changed(); return; }
+  if (p.t === 'ls') { p.v = p.v ? 0 : 1; persist(); if (sim.running) rebuildSim(); render(); return; }   // every click toggles, however fast
+  const now = Date.now(), dbl = ui.lastClick && ui.lastClick.id === p.id && now - ui.lastClick.t < 400;
+  ui.lastClick = dbl ? null : {id:p.id, t:now};
+  if (dbl && p.label != null) openRename(p, e.clientX, e.clientY);
+});
+// If the browser cancels the press (e.g. window lost focus), drop the drag/pan so the next click works normally.
+function cancelPress() { if (ui.drag) { const p = partById(circ, ui.drag.id); if (p) { p.x = ui.drag.x0; p.y = ui.drag.y0; } ui.drag = null; render(); } ui.pan = null; }
+svg.addEventListener('pointercancel', cancelPress);
+svg.addEventListener('lostpointercapture', () => { if (ui.drag || ui.pan) setTimeout(() => { if (ui.drag || ui.pan) cancelPress(); }, 0); });
+svg.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (ui.drawing) { ui.drawing = null; render(); return; }
+  if (ui.placing) { stopPlacing(); return; }
+  const partEl = e.target.closest('.part'), wEl = e.target.closest('.whit');
+  if (!partEl && !wEl) return;
+  const key = partEl ? 'p' + partEl.dataset.p : 'w' + wEl.dataset.w, now = Date.now();
+  if (ui.lastRC && ui.lastRC.k === key && now - ui.lastRC.t < 450) {   // double right-click = delete (as in Proteus)
+    ui.lastRC = null; hideMenu(); pushHist();
+    if (partEl) deletePart(circ, partEl.dataset.p); else deleteWire(circ, wEl.dataset.w);
+    ui.sel = null; changed(); return;
+  }
+  ui.lastRC = {k:key, t:now};
+  if (partEl) { ui.sel = {p:partEl.dataset.p}; render(); showPartMenu(partById(circ, ui.sel.p), e.clientX, e.clientY); }
+  else { ui.sel = {w:wEl.dataset.w}; render(); showMenu([['Delete wire', () => delSel()]], e.clientX, e.clientY); }
+});
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const w = wpt(e), f = e.deltaY < 0 ? 1.15 : 1 / 1.15, v = ui.view;
+  const s = Math.min(4, Math.max(0.25, v.s * f));
+  v.x = w.x - (w.x - v.x) * v.s / s; v.y = w.y - (w.y - v.y) * v.s / s; v.s = s; render();
+}, {passive:false});
+// The exam page may restore a saved circuit (e.g. after a laptop restart).
+window.addEventListener('message', e => {
+  const d = e.data || {};
+  if (EXAM && d.mct === 'load' && d.answer && d.answer.parts) d.lctLoad = d.answer;   // common tool message
+  if (EXAM && d.lctLoad && d.lctLoad.parts) { circ = normalize(d.lctLoad); hist.length = 0; redoStack.length = 0; ui.sel = null; fixDangling(circ); try { localStorage.setItem(storeKey(), JSON.stringify(circ)); } catch (er) {} if (sim.running) rebuildSim(); fit(); render(); }
+});
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const k = e.key;
+  // Esc is NOT used by the tool: it is kept for leaving full screen. Right-click cancels a wire or stops placing.
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); delSel(); }
+  else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  else if (k === '+' || k === '=' || k === 'r' || k === 'R') rotSel(90);
+  else if (k === '-') rotSel(270);
+});
+function delSel() {
+  if (!ui.sel) return; pushHist();
+  if (ui.sel.p) deletePart(circ, ui.sel.p); else deleteWire(circ, ui.sel.w);
+  ui.sel = null; changed();
+}
+function rotSel(a) {
+  if (ui.placing && ui.ghost) { ui.ghost.r = ((ui.ghost.r || 0) + a) % 360; render(); return; }
+  if (!ui.sel || !ui.sel.p) return;
+  const p = partById(circ, ui.sel.p); if (!p) return;
+  pushHist(); p.r = ((p.r || 0) + a) % 360; changed();
+}
+
+/* ====================== MENUS, RENAME, MODAL ====================== */
+const menu = $('#menu');
+function showMenu(items, x, y) {
+  menu.innerHTML = '';
+  items.forEach(it => {
+    if (it === '-') { menu.appendChild(document.createElement('hr')); return; }
+    const d = document.createElement('div'); d.textContent = it[0]; if (it[2]) d.className = 'cur';
+    d.onclick = () => { hideMenu(); it[1](); }; menu.appendChild(d);
+  });
+  menu.style.display = 'block';
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x + 10, innerWidth - r.width - 6) + 'px';
+  menu.style.top = Math.min(y + 10, innerHeight - r.height - 6) + 'px';
+}
+function hideMenu() { menu.style.display = 'none'; }
+document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && e.target !== svg && !svg.contains(e.target)) hideMenu(); });
+function edit(p, fn) { pushHist(); fn(p); changed(); }
+function showPartMenu(p, x, y) {
+  const items = [['Rotate right  (+)', () => rotSel(90)], ['Rotate left  (-)', () => rotSel(270)]];
+  if (GATES.includes(p.t) && p.t !== 'not') { items.push('-'); [2, 3, 4].forEach(n => items.push([n + ' inputs', () => edit(p, q => { q.n = n; }), (p.n || 2) === n])); }
+  if (FFS.includes(p.t)) { items.push('-'); items.push([p.pc ? 'Hide Preset/Clear pins' : 'Show Preset/Clear pins', () => edit(p, q => { q.pc = !q.pc; })]); }
+  if (p.t === 'const') { items.push('-'); items.push(['Make it ' + (p.v ? 0 : 1), () => edit(p, q => { q.v = q.v ? 0 : 1; })]); }
+  if (p.label != null && !p.lock) { items.push('-'); items.push(['Rename...', () => openRename(p, x, y)]); }
+  if (!p.lock) { items.push('-'); items.push(['Delete  (Del)', () => delSel()]); }
+  showMenu(items, x, y);
+}
+const ren = $('#rename');
+function flash(msg) { ui.flash = msg; render(); }
+function openRename(p, x, y) {
+  if (p.lock) { flash('The names of the given inputs/outputs are fixed by the question.'); return; }
+  ren.value = p.label || ''; ren.dataset.id = p.id;
+  ren.style.left = x + 'px'; ren.style.top = (y - 34) + 'px'; ren.style.display = 'block'; ren.focus(); ren.select();
+}
+function commitRename() {
+  if (ren.style.display !== 'block') return;
+  ren.style.display = 'none';
+  const p = partById(circ, ren.dataset.id), v = ren.value.trim().slice(0, 12);
+  if (p && v && v !== p.label) edit(p, q => { q.label = v; });
+}
+ren.addEventListener('keydown', e => { if (e.key === 'Enter') commitRename(); });
+ren.addEventListener('blur', commitRename);
+function openModal(html) { $('#modalBox').innerHTML = html + '<p style="text-align:right;margin:14px 0 0"><button class="btn" onclick="closeModal()">Close</button></p>'; $('#modal').style.display = 'flex'; }
+function closeModal() { $('#modal').style.display = 'none'; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+/* ====================== TRUTH TABLE / STATE TABLE ====================== */
+function showTable() {
+  const s0 = new Sim(clone(circ));
+  const ins = s0.ls.map(p => p.label), outs = s0.probes.map(x => x.p.label), ffs = s0.ffs;
+  if (!ins.length && !ffs.length) { openModal('<h3>Truth table</h3><p>Add Logic State inputs and Logic Probe outputs first.</p>'); return; }
+  if (ins.length + ffs.length > 8) { openModal('<h3>Truth table</h3><p>Too many inputs and flip-flops for a table (limit 8).</p>'); return; }
+  const combos = n => { const r = []; for (let m = 0; m < (1 << n); m++) r.push(Array.from({length:n}, (_, i) => (m >> (n - 1 - i)) & 1)); return r; };
+  let h = '';
+  if (s0.problems.length) h += `<ul class="probs">${s0.problems.map(p => '<li>' + esc(p.msg) + '</li>').join('')}</ul>`;
+  if (!ffs.length) {
+    h += `<h3>Truth table</h3><table class="tt"><tr>${ins.map(l => '<th>' + esc(l) + '</th>').join('')}${outs.map(l => '<th class="grp">' + esc(l) + '</th>').join('')}</tr>`;
+    for (const c of combos(ins.length)) {
+      const cc = clone(circ), s = new Sim(cc); ins.forEach((l, i) => s.setLS(l, c[i])); s.settle();
+      h += '<tr>' + c.map(v => '<td>' + v + '</td>').join('') + outs.map(l => '<td><b>' + fmt(s.read(l)) + '</b></td>').join('') + '</tr>';
+    }
+  } else {
+    const fl = ffs.map(f => f.p.label || f.p.id);
+    h += `<h3>State table</h3><p style="margin:0;font-size:13px;color:#4a5666">For each present state and input: the outputs now, and the next state after one clock pulse.</p>`;
+    h += `<table class="tt"><tr><th colspan="${fl.length}">Present state</th>${ins.length ? `<th colspan="${ins.length}">Inputs</th>` : ''}<th colspan="${fl.length}" class="grp">Next state</th>${outs.length ? `<th colspan="${outs.length}" class="grp">Outputs</th>` : ''}</tr>`;
+    h += '<tr>' + fl.map(l => '<th>' + esc(l) + '</th>').join('') + ins.map(l => '<th>' + esc(l) + '</th>').join('') + fl.map(l => '<th class="grp">' + esc(l) + '</th>').join('') + outs.map(l => '<th class="grp">' + esc(l) + '</th>').join('') + '</tr>';
+    for (const qs of combos(fl.length)) for (const c of combos(ins.length)) {
+      const cc = clone(circ), st = {ff:{}, clk:0}, s = new Sim(cc, st);
+      s.ffs.forEach((f, i) => { st.ff[f.p.id].q = qs[i]; });
+      ins.forEach((l, i) => s.setLS(l, c[i])); s.settle(false);
+      const pres = s.ffs.map(f => st.ff[f.p.id].q), o = outs.map(l => s.read(l));
+      st.clk = 1; s.settle();
+      const nx = s.ffs.map(f => st.ff[f.p.id].q);
+      h += '<tr>' + pres.map(v => '<td>' + fmt(v) + '</td>').join('') + c.map(v => '<td>' + v + '</td>').join('') + nx.map(v => '<td><b>' + fmt(v) + '</b></td>').join('') + o.map(v => '<td>' + fmt(v) + '</td>').join('') + '</tr>';
+    }
+  }
+  openModal(h + '</table>');
+}
+
+/* ====================== PRACTICE PANEL ====================== */
+function renderTask() {
+  const task = $('#task'), P = practice();
+  if (EXAM || !P) { task.style.display = 'none'; return; }
+  task.style.display = 'block';
+  const rs = new Sim(clone(P.ref));
+  const ins = rs.ls.map(p => p.label), outs = rs.probes.map(x => x.p.label);
+  task.innerHTML = `<h2>${esc(P.title)}</h2><p>${esc(P.text)}</p>
+    <div class="names">Name your parts exactly: inputs <b>${ins.map(esc).join(', ')}</b> · outputs <b>${outs.map(esc).join(', ')}</b>${rs.ffs.length ? ' · clock: a <b>Clock</b>' : ''}</div>
+    <div class="refbox"><div class="reftitle">Reference circuit <button class="btn" id="bBig">${task.classList.contains('wide') ? 'Smaller' : 'Bigger'}</button></div><svg id="refsvg"></svg></div>
+    <div class="act"><button class="btn primary" id="bCheck">Check my circuit</button><button class="btn" id="bIO" title="Adds the named inputs and outputs to your sheet">Place inputs/outputs for me</button></div>
+    <div id="result"></div>`;
+  staticSVG($('#refsvg'), P.ref);
+  $('#bBig').onclick = () => { task.classList.toggle('wide'); renderTask(); render(); };
+  $('#bCheck').onclick = runCheck;
+  $('#bIO').onclick = placeIO;
+}
+function placeIO() {
+  const P = practice(); if (!P) return;
+  pushHist();
+  P.ref.parts.filter(p => ['ls', 'probe', 'clock'].includes(p.t)).forEach(rp => {
+    if (circ.parts.some(p => p.t === rp.t && eqL(p.label, rp.label))) return;
+    const p = {id:'p' + (nextId++), t:rp.t, x:rp.x, y:rp.y, r:0, label:rp.label};
+    if (rp.t === 'ls') p.v = rp.v || 0;
+    circ.parts.push(p);
+  });
+  changed(); fit(); render();
+}
+function runCheck() {
+  const P = practice(); if (!P) return;
+  const res = gradeCircuit(P.ref, circ, P.spec);
+  ui.bad = new Set(); res.problems.concat(res.rules).forEach(p => (p.parts || []).forEach(id => ui.bad.add(id)));
+  render();
+  const pct = Math.round(res.score * 100), full = res.ok === res.total && res.total > 0;
+  let h = full ? `<div class="score good">✔ Correct: ${pct}%</div>` : `<div class="score ${pct >= 50 ? '' : 'warn'}">Score: ${pct}% <span style="font-size:13px;font-weight:400">(${res.ok} of ${res.total} checks right)</span></div>`;
+  if (full && !res.rules.length) h += '<p>Your circuit behaves exactly like the reference.</p>';
+  const notes = res.problems.concat(res.rules);
+  if (notes.length) h += `<ul class="probs">${notes.map(p => '<li>' + esc(p.msg) + '</li>').join('')}</ul>${notes.some(p => p.parts && p.parts.length) ? '<p style="font-size:12px;color:#6a7686">Parts with a problem have a red box.</p>' : ''}`;
+  const td = (v, ok) => `<td class="${ok ? 'ok' : 'bad'}">${fmt(v)}</td>`;
+  if (!res.seq) {
+    h += `<table class="tt"><tr>${res.inputs.map(l => '<th>' + esc(l) + '</th>').join('')}${res.outputs.map(l => '<th class="grp">' + esc(l) + ' expected</th><th class="grp">yours</th>').join('')}</tr>`;
+    res.rows.forEach(r => { h += '<tr>' + r.inp.map(v => '<td>' + v + '</td>').join('') + r.exp.map((e, i) => '<td>' + fmt(e) + '</td>' + td(r.got[i], r.okc[i])).join('') + '</tr>'; });
+    h += '</table>';
+  } else {
+    const o = res.outputs.map(esc).join(' ');
+    if (res.resetRow) {
+      h += `<p style="margin:10px 0 2px"><b>After reset</b> (${esc(P.spec.reset.input)} = ${P.spec.reset.active}), tested from power-up 00..0 and 11..1:</p><table class="tt"><tr><th></th>${res.outputs.map(l => '<th>' + esc(l) + '</th>').join('')}</tr>`;
+      h += '<tr><th>expected</th>' + res.resetRow.exp.map(v => '<td>' + fmt(v) + '</td>').join('') + '</tr><tr><th>yours</th>' + res.resetRow.got.map((v, i) => td(v, res.resetRow.okc[i])).join('') + '</tr></table>';
+    }
+    h += `<p style="margin:10px 0 2px"><b>Clock pulses from reset</b> (outputs shown as ${o}):</p><table class="tt"><tr>${res.inputs.length ? '<th>Inputs ' + res.inputs.map(esc).join(' ') + '</th>' : ''}<th>Now (expected)</th><th class="grp">yours</th><th>After clock (expected)</th><th class="grp">yours</th></tr>`;
+    const j = a => a.map(fmt).join('');
+    res.rows.forEach(r => {
+      h += '<tr>' + (res.inputs.length ? '<td>' + r.inp.join('') + '</td>' : '') + '<td>' + j(r.pre) + '</td>' + `<td class="${r.okPre.every(Boolean) ? 'ok' : 'bad'}">${j(r.gpre)}</td>` + '<td>' + j(r.post) + '</td>' + `<td class="${r.okPost.every(Boolean) ? 'ok' : 'bad'}">${j(r.gpost)}</td></tr>`;
+    });
+    h += '</table>';
+  }
+  $('#result').innerHTML = h;
+}
+
+/* ====================== EXAM: COMPARE WITH EXPECTED ====================== */
+function compareExpected() {
+  const sc = clone(circ), probs = new Sim(clone(circ)).problems.map(p => p.msg);
+  let h = '<h3>Your circuit compared with what it should give</h3>', ok = 0, tot = 0;
+  const cell = (e, g) => { tot++; const good = String(e) === String(g); if (good) ok++; return `<td>${e}</td><td class="${good ? 'ok' : 'bad'}">${fmt(g)}</td>`; };
+  if (EX_EXP) {
+    const outs = EX_EXP.split(';').map(x => x.split(':')), n = EX_IN.length, s = new Sim(sc);
+    h += `<table class="tt"><tr>${EX_IN.map(l => '<th>' + esc(l) + '</th>').join('')}${outs.map(([o]) => `<th class="grp">${esc(o)} should be</th><th class="grp">${esc(o)} yours</th>`).join('')}</tr>`;
+    for (let m = 0; m < (1 << n); m++) {
+      const bits = EX_IN.map((_, i) => (m >> (n - 1 - i)) & 1);
+      EX_IN.forEach((l, i) => s.setLS(l, bits[i])); s.settle();
+      h += '<tr>' + bits.map(b => '<td>' + b + '</td>').join('') + outs.map(([o, v]) => cell(v[m], s.read(o))).join('') + '</tr>';
+    }
+    h += '</table>';
+  } else if (EX_SEQ) {
+    const [olab, list] = EX_SEQ.split(':'), states = list.split(','), [rl, ra] = (EX_RST || ':').split(':'), act = +ra;
+    const run = pu => {
+      const st = {ff:{}, clk:0}; sc.parts.filter(p => FFS.includes(p.t)).forEach(p => { st.ff[p.id] = {q:pu, lc:null}; });
+      const s = new Sim(clone(sc), st), read = () => EX_OUT.map(o => fmt(s.read(o))).join('');
+      s.ls.forEach(p => { p.v = 0; }); s.settle(false);
+      const got = [];
+      if (rl) { s.setLS(rl, act); s.settle(); got.push(read()); s.setLS(rl, 1 - act); s.settle(); } else got.push(read());
+      for (let k = 1; k < states.length; k++) { st.clk = 1; s.settle(); st.clk = 0; s.settle(); got.push(read()); }
+      return got;
+    };
+    const g0 = run(0), g1 = run(1);
+    h += `<p>Outputs shown as <b>${esc(EX_OUT.join(' '))}</b>${rl ? `. First ${esc(rl)} = ${act} (reset), then ${esc(rl)} = ${1 - act} and one clock pulse per row` : ''}.</p>`;
+    h += `<table class="tt"><tr><th>Step</th><th class="grp">should be</th><th class="grp">yours</th></tr>`;
+    states.forEach((e, k) => { h += `<tr><td>${k === 0 ? (rl ? 'after reset' : 'start') : 'after pulse ' + k}</td>` + cell(e, g0[k]) + '</tr>'; });
+    h += '</table>';
+    if (rl && g1[0] !== states[0]) { tot++; h += `<p class="warn">⚠ If the flip-flops start as 1s at power-up, your reset gives ${esc(g1[0])} where it should give ${esc(states[0])}.</p>`; } else if (rl) { tot++; ok++; }
+  } else h += '<p>This question has no expected table.</p>';
+  if (probs.length) h += `<ul class="probs">${probs.map(p => '<li>' + esc(p) + '</li>').join('')}</ul>`;
+  h = h.replace('</h3>', `</h3><p><b>${ok} of ${tot}</b> match. ${ok === tot ? '✔ Your circuit gives what it should.' : 'Red cells are different from what the circuit should give.'}</p>`);
+  openModal(h);
+}
+if (EXAM && (EX_EXP || EX_SEQ)) { $('#bCmp').style.display = ''; $('#bCmp').onclick = compareExpected; }
+
+/* ====================== HEADER BUTTONS ====================== */
+function fillModes() {
+  const sel = $('#modeSel');
+  if (EXAM) { sel.innerHTML = '<option>Exam</option>'; sel.disabled = true; $('header h1').textContent = 'Your circuit'; return; }
+  sel.innerHTML = '<option value="free">Free drawing</option>' + PRACTICE.map((p, i) => `<option value="${p.id}">Practice ${i + 1}: ${esc(p.title)}</option>`).join('');
+  sel.value = mode;
+  sel.onchange = () => { persist(); mode = sel.value; try { localStorage.setItem('lct_v1_mode', mode); } catch (e) {} loadMode(); sel.blur(); };
+}
+$('#bNew').onclick = () => { if (!circ.parts.length) return; pushHist(); circ = {parts:[], wires:[]}; ui.sel = null; changed(); };
+$('#bSave').onclick = () => {
+  const blob = new Blob([JSON.stringify({tool:'LogicCircuitTool', version:1, mode, circuit:circ})], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (mode === 'free' ? 'circuit' : mode) + '.lct.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('#bOpen').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { const d = JSON.parse(rd.result); pushHist(); circ = normalize(d.circuit || d); ui.sel = null; changed(); fit(); render(); }
+    catch (err) { openModal('<h3>Could not open</h3><p>This file is not a circuit saved by this tool.</p>'); }
+  };
+  rd.readAsText(f); e.target.value = '';
+};
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+$('#bRot').onclick = () => rotSel(90); $('#bDel').onclick = delSel;
+$('#bFit').onclick = () => { fit(); render(); };
+$('#bTT').onclick = showTable;
+$('#bPlay').onclick = play; $('#bPause').onclick = pause; $('#bStop').onclick = stopSim; $('#bStep').onclick = stepClock;
+$('#hz').onchange = () => { if (sim.running && !sim.paused) startTimer(); };
+$('#bHelp').onclick = () => openModal(`<h3>How to use</h3><table class="tt" style="text-align:left">
+<tr><td>Place a part</td><td>Click a device on the left, then click on the sheet (keeps placing until you right-click)</td></tr>
+<tr><td>Wire</td><td>Click a pin, then click another pin. The route is drawn automatically: around parts, never along another wire. Click on a wire to start or end a branch (junction dot).</td></tr>
+<tr><td>Move</td><td>Drag a part. All wires are re-routed. A part dropped on another one moves to the nearest free spot. A red dashed wire has no clear path: move parts apart.</td></tr>
+<tr><td>Rotate</td><td><kbd>+</kbd> / <kbd>-</kbd> (or <kbd>R</kbd>), or right-click &gt; Rotate</td></tr>
+<tr><td>Delete</td><td>Select and press <kbd>Delete</kbd>, or double right-click the part or wire</td></tr>
+<tr><td>Part options</td><td>Right-click: number of gate inputs, flip-flop Preset/Clear pins, rename</td></tr>
+<tr><td>Rename</td><td>Double-click the name above a part (or right-click the part, Rename). A Logic State changes 0/1 on every click.</td></tr>
+<tr><td>Zoom / pan</td><td>Mouse wheel / drag on empty space (or middle button)</td></tr>
+<tr><td>Simulate</td><td>Play, then click Logic States to change inputs. Red wire = 1, blue = 0, grey = unknown. Step clock gives one pulse.</td></tr>
+<tr><td>Flip-flops</td><td>Change on the rising clock edge. PRE and CLR are active-low (0 = on); if left unconnected they are off.</td></tr>
+<tr><td>Undo / redo</td><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td></tr>
+<tr><td>Saving</td><td>Your work is kept in this browser automatically. Use Save to keep a file.</td></tr></table>`);
+window.addEventListener('resize', render);
+
+/* ====================== API for the exam page (later) ====================== */
+window.LCT = {getCircuit:() => clone(circ), loadCircuit:c => { circ = normalize(c); changed(); fit(); render(); }, checkCircuit, gradeCircuit, routesOf, Sim, PRACTICE};
+
+/* ====================== START ====================== */
+if (!EXAM) { try { const m = localStorage.getItem('lct_v1_mode'); if (m && (m === 'free' || PRACTICE.some(p => p.id === m))) mode = m; } catch (e) {} }
+fillModes(); renderDevices(); loadMode();
+if (EXAM) persist();   // tell the exam page what is on the sheet now
+</script>
+</body>
+</html>
