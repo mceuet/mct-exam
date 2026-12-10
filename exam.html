@@ -148,7 +148,7 @@ table.tt th{background:#f1f4f8}
     </div>
   </section>
   <section class="screen" id="done">
-    <div class="card"><h2>&#10004; Your exam has been submitted</h2><p class="big" id="dMsg"></p><p class="big">Your receipt code:</p><div class="receipt" id="dReceipt"></div><p style="font-size:16px;color:#5a6676">Write this code down. You may close this window when the invigilator tells you.</p><button class="btn" id="bAnother" style="margin-top:14px">Log in again (if the invigilator reopened your exam) or as another student</button></div>
+    <div class="card"><h2>&#10004; Your exam has been submitted</h2><p class="big" id="dMsg"></p><p class="big">Your receipt code:</p><div class="receipt" id="dReceipt"></div><p style="font-size:16px;color:#5a6676">A picture of this receipt was saved in your <b>Downloads</b> folder. You may close this window when the invigilator tells you.</p><button class="btn" id="bRcpt" style="margin-top:6px">Save the receipt picture again</button><button class="btn" id="bAnother" style="margin-top:14px">Log in again (if the invigilator reopened your exam) or as another student</button></div>
   </section>
 </main>
 <div id="bar">
@@ -182,7 +182,7 @@ async function api(body, tries) {
     let d;
     try {
       const r = await fetch(API, {method:'POST', body:JSON.stringify(body), cache:'no-store', redirect:'follow'});   // text/plain: no CORS pre-flight
-      d = await r.json();
+      try { d = await r.json(); } catch (e) { if (i + 1 >= (tries || 1)) throw new NetErr('server'); await sleep(2000); continue; }   // Google answered, but not with JSON (script error)
     } catch (e) { setNet(false); if (i + 1 >= (tries || 1)) throw new NetErr('offline'); await sleep(1500 + Math.random() * 2500); continue; }
     setNet(true);
     if (d.ok) return d;
@@ -225,7 +225,7 @@ async function doLogin() {
   if (!code) { $('#lErr').textContent = 'Write your exam code.'; return; }
   creds = {code}; $('#bLogin').disabled = true; $('#bLogin').textContent = 'Downloading…';
   try { handleLogin(await api({action:'login', code, device}, 4)); }
-  catch (e) { $('#lErr').textContent = e instanceof NetErr ? 'No internet. Connect to Wi-Fi (button at the bottom right), then try again.' : e.message; }
+  catch (e) { $('#lErr').textContent = e instanceof NetErr ? (e.message === 'server' ? 'The exam server did not answer properly (not your internet). Tell the invigilator.' : 'No internet. Connect to Wi-Fi (button at the bottom right), then try again.') : e.message; }
   $('#bLogin').disabled = false; $('#bLogin').textContent = 'Download the exam and start';
 }
 function handleLogin(d) {
@@ -483,7 +483,28 @@ async function saveBackup() {
   addEvent('backup', 'backup file saved by the invigilator (' + R.online.backup_while + ')'); save();
   $('#modal').style.display = 'none'; toast('Backup file saved to Downloads.');
 }
+function receiptPng() {        // the receipt as a picture in Downloads: proof of submission for the student
+  if (!sess || !sess.receipt) return;
+  const c = document.createElement('canvas'); c.width = 900; c.height = 500; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 500); g.strokeStyle = '#1d7a3a'; g.lineWidth = 8; g.strokeRect(4, 4, 892, 492);
+  const txt = (t, y, f, col) => { g.font = f; g.fillStyle = col || '#1b2430'; g.fillText(t, 40, y); };
+  const go = () => {
+    txt('✔ Exam submitted', 80, 'bold 40px Segoe UI, Arial', '#1d7a3a');
+    txt(sess.examName || '', 130, '24px Segoe UI, Arial', '#5a6676');
+    txt('Name: ' + ((sess.student && sess.student.name) || ''), 190, '28px Segoe UI, Arial');
+    txt('Registration no.: ' + ((sess.student && sess.student.reg) || ''), 235, '28px Segoe UI, Arial');
+    txt('Submitted: ' + new Date(sess.subAt || Date.now()).toLocaleString(), 280, '28px Segoe UI, Arial');
+    txt('Receipt code', 345, '24px Segoe UI, Arial', '#5a6676');
+    txt(sess.receipt, 420, 'bold 64px Consolas, monospace', '#1d7a3a');
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+      a.download = 'receipt_' + String((sess.student && sess.student.reg) || 'exam').replace(/[^A-Za-z0-9_-]/g, '_') + '.png'; launching = Date.now(); a.click(); });
+  };
+  const im = new Image(); im.onload = () => { g.drawImage(im, 750, 30, 110, 110); go(); }; im.onerror = go; im.src = 'logo.jpg';
+}
+$('#bRcpt').onclick = receiptPng;
 function showDone(msg) {
+  if (sess.paper && sess.paper.exam) sess.examName = sess.paper.exam.course + ' · ' + sess.paper.exam.title;
+  if (sess.receipt && !sess.rcptSaved) { sess.rcptSaved = 1; sess.subAt = sess.subAt || trustedNow(); save(); setTimeout(receiptPng, 400); }
   overlay(null); show('done'); $('#dMsg').textContent = msg; $('#dReceipt').textContent = sess.receipt || ''; setWho(); showAnnounce(); cloudText();
   try { Object.keys(localStorage).filter(k => k.startsWith('lct_v1_exam_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}   // shared lab PCs: leave no circuits behind
   if (sess.paper) { sess.paper = null; sess.answers = {}; save(); }        // receipt kept; answers are online now
@@ -513,13 +534,24 @@ setInterval(() => {
   sync();
 }, 1000);
 
-/* ---------------- Wi-Fi button: opens the Windows network list; leaving full screen for it is not a warning ---------------- */
+/* ---------------- Wi-Fi button: opens the Windows network list. During the exam it is a warning (does not lock);
+   the invigilator also sees how long the student was away and whether the exam page was hidden or left. ---------------- */
+let wifiAway = null;
 $('#bWifi').onclick = () => {
   netUntil = Date.now() + 120000;
-  if (sess && sess.paper && !sess.finished && !sess.receipt) { addEvent('network', 'used the Connect to Wi-Fi button'); save(); overlay('network'); }
+  if (examActive()) { warn('used the Wi-Fi button'); wifiAway = wifiAway || {t0:Date.now(), hidden:0, blur:0}; overlay('network'); }
   launching = Date.now();                                      // opening a Windows link must not ask "Leave site?"
   const a = document.createElement('a'); a.href = 'ms-availablenetworks:'; a.click();     // Windows 10/11 Wi-Fi list (the browser may ask "Open…?": allow it)
 };
+
+function wifiBack() {
+  if (!wifiAway || !sess) return; const w = wifiAway; wifiAway = null;
+  const s = Math.round((Date.now() - w.t0) / 1000), t = s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s';
+  const d = 'away ' + t + (w.hidden ? ', exam page hidden ' + w.hidden + ' time(s)' : '') + (w.blur > 1 ? ', clicked outside the browser ' + (w.blur - 1) + ' more time(s)' : '');
+  addEvent('network', 'back from Wi-Fi: ' + d); sess.lastWarn = 'used the Wi-Fi button (' + d + ')'; sess.ver++; save(); syncSoon();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && wifiAway) wifiAway.hidden++; });
+window.addEventListener('blur', () => { if (wifiAway) wifiAway.blur++; });   // the Wi-Fi list itself takes the focus once
 
 /* ---------------- overlays ---------------- */
 function overlay(kind) {
@@ -533,15 +565,15 @@ function overlay(kind) {
     approval:['Waiting for the invigilator', 'You already started this exam on another computer or browser. The invigilator must allow you to continue here. Raise your hand. Your answers that reached the internet will be restored.<br><br>This page needs the internet until the invigilator allows it.', ''],
     moved:['This exam continues on another computer', 'The invigilator allowed you to continue on another computer, so this one is closed.', ''],
     locked:['Your exam is locked', 'Reason: <b>' + esc(sess && sess.locked) + '</b>.<br>Raise your hand. The invigilator will type the unlock code here. Your answers are kept.', '<div><input id="ovCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div><button class="btn go" id="ovBtn">Unlock</button>'],
-    enter:['Ready to start', 'The exam runs in full screen. Leaving full screen is recorded as a warning' + (P && P.settings.max_fullscreen_exits ? ' (after ' + P.settings.max_fullscreen_exits + ' times the exam locks)' : '') + '.<br>To connect to the internet, always use <b>Connect to Wi-Fi</b> at the bottom right: that is <b>not</b> a warning.', '<button class="btn go" id="ovBtn">Start the exam in full screen</button>'],
+    enter:['Ready to start', 'The exam runs in full screen. Leaving full screen is recorded as a warning' + (P && P.settings.max_fullscreen_exits ? ' (after ' + P.settings.max_fullscreen_exits + ' times the exam locks)' : '') + '.<br>You do not need the internet while writing. <b>Connect to Wi-Fi</b> (bottom right) is also reported to the invigilator, with how long you were away (it does not lock the exam).', '<button class="btn go" id="ovBtn">Start the exam in full screen</button>'],
     fullscreen:['You left full screen', 'This has been recorded (' + (sess ? sess.fs : '?') + ' of ' + (P ? P.settings.max_fullscreen_exits || '∞' : '?') + ' allowed). The exam stays hidden until you go back to full screen.', '<button class="btn go" id="ovBtn">Return to full screen</button>'],
-    network:['Connecting to the internet', 'This is <b>not</b> a warning. The questions are hidden while you connect. Your time keeps running.<ol><li>The Windows Wi-Fi list opens at the bottom right (if your browser asks “Open…?”, click <b>Open</b>).</li><li>If nothing opens: press the <b>Windows key + A</b> and click <b>Wi-Fi</b>.</li><li>Choose the network and connect, then come back here.</li></ol>', '<button class="btn go" id="ovBtn">Back to the exam</button>']
+    network:['Connecting to the internet', 'This is shown to the invigilator as a warning, with how long you are away. It does not lock the exam. You only need the internet to start and to submit. The questions are hidden while you connect. Your time keeps running.<ol><li>The Windows Wi-Fi list opens at the bottom right (if your browser asks “Open…?”, click <b>Open</b>).</li><li>If nothing opens: press the <b>Windows key + A</b> and click <b>Wi-Fi</b>.</li><li>Choose the network and connect, then come back here.</li></ol>', '<button class="btn go" id="ovBtn">Back to the exam</button>']
   }[kind];
   $('#ovBox').innerHTML = `<h2>${T[0]}</h2><p>${T[1]}</p>${T[2]}${who}`;
   o.style.display = 'flex';
   const b = $('#ovBtn');
   if (b && kind === 'locked') b.onclick = unlock;
-  else if (b) b.onclick = () => { netUntil = 0; entered = true; goFull(); setTimeout(() => { o.dataset.k = ''; route(); }, 300); };
+  else if (b) b.onclick = () => { netUntil = 0; entered = true; wifiBack(); goFull(); setTimeout(() => { o.dataset.k = ''; route(); }, 300); };
 }
 async function unlock() {
   const code = ($('#ovCode').value || '').trim();
@@ -567,7 +599,7 @@ function warn(kind, detail) {
   sess.lastWarn = kind; sess.ver++; save(); syncSoon();
 }
 document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) { entered = true; route(); return; }
+  if (document.fullscreenElement) { entered = true; wifiBack(); route(); return; }
   if (!examActive() || !sess.paper.settings.fullscreen_required || !entered) return;
   if (Date.now() < netUntil) { addEvent('network', 'left full screen to connect to the internet'); save(); overlay('network'); return; }
   warn('left full screen'); $('#overlay').dataset.k = ''; route();
