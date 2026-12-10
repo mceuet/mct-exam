@@ -1,7 +1,7 @@
 // Keeps the exam pages available without internet after the first visit (reload, closed tab, crashed browser).
 // Pages: network first (so updates arrive), the saved copy when offline. Google calls are never touched.
 const CACHE = 'mct-online-v1';
-const FILES = ['exam.html', 'config.js', 'tools/logic.html'];
+const FILES = ['exam.html', 'config.js', 'logo.jpg', 'tools/logic.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

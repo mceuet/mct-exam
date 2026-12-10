@@ -58,6 +58,16 @@ main{flex:1;overflow:auto;position:relative}
 #nav button:disabled{cursor:not-allowed;opacity:.5}
 #nav .legend{margin-left:auto;font-size:13px;color:#5a6676}
 .q{display:none}
+/* exam screen fills the window exactly: no page scrolling; the tool takes all the room that is left; Submit always visible */
+#exam{flex-direction:column;height:100%;box-sizing:border-box;padding:12px 22px 10px}
+#exam #nav{flex:none;margin-bottom:10px}
+#qbox{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;padding:16px 22px}
+#qbox .q.show{flex:1;min-height:0;display:flex;flex-direction:column}
+#qbox .q.show .toolwrap{flex:1;min-height:0}
+#qbox .q.show .toolwrap iframe{height:100%;min-height:0}
+#qbox .q.tool{overflow:hidden}
+#qbox .q.tool .text{font-size:16px;line-height:1.45;margin-bottom:6px}
+.thint{font-size:13px;color:#5a6676;margin:0 0 6px}.thint summary{cursor:pointer;font-weight:600}
 .q.show{display:block}
 .q h2{font-size:18px;margin:0 0 6px;display:flex;gap:12px;align-items:baseline}
 .q h2 .mk{margin-left:auto;font-size:14px;background:#e8eef7;color:#1f3a5f;border-radius:12px;padding:3px 12px}
@@ -79,7 +89,7 @@ table.tt th{background:#f1f4f8}
 .fixednote{display:none;margin:8px 0;padding:8px 12px;background:#e2e6ec;border-radius:6px;font-weight:600;color:#3d4a5c}
 .q.fixed .fixednote{display:block}
 .q.fixed .toolwrap::after{content:"";position:absolute;inset:0;background:rgba(240,242,246,.35)}
-#foot{display:flex;gap:12px;align-items:center;margin-top:18px}
+#foot{flex:none;display:flex;gap:12px;align-items:center;margin-top:10px}
 #foot .sp{flex:1}
 #overlay{display:none;position:fixed;left:0;right:0;top:0;bottom:44px;z-index:50;background:#16233a;color:#fff;align-items:center;justify-content:center;text-align:center;padding:30px}
 #overlay .box{max-width:660px}
@@ -99,6 +109,7 @@ table.tt th{background:#f1f4f8}
 </head>
 <body>
 <div id="top">
+  <img src="logo.jpg" alt="" style="width:46px;height:46px;border-radius:50%;background:#fff;flex:none">
   <div class="exam" id="examName">Exam</div>
   <div class="who"><div class="nm" id="whoName">&nbsp;</div><div class="rg" id="whoReg">&nbsp;</div></div>
   <div id="timer">--:--</div>
@@ -107,12 +118,11 @@ table.tt th{background:#f1f4f8}
 <main>
   <section class="screen" id="login">
     <div class="card">
+      <img src="logo.jpg" alt="" style="width:84px;height:84px;display:block;margin:0 auto 8px">
       <h1>Exam login</h1>
       <div style="color:#5a6676">You need the internet now, to download the exam. After that the exam works <b>without</b> internet until you submit.</div>
-      <label for="reg">Registration number</label>
-      <input id="reg" autocomplete="off" spellcheck="false">
-      <label for="code">Exam code (the invigilator will tell you)</label>
-      <input id="code" autocomplete="off" inputmode="numeric" maxlength="6">
+      <label for="code">Your exam code (on your slip)</label>
+      <input id="code" autocomplete="off" maxlength="20">
       <div class="err" id="lErr"></div>
       <button class="btn go" id="bLogin" style="width:100%;margin-top:8px">Download the exam and start</button>
     </div>
@@ -138,7 +148,7 @@ table.tt th{background:#f1f4f8}
     </div>
   </section>
   <section class="screen" id="done">
-    <div class="card"><h2>&#10004; Your exam has been submitted</h2><p class="big" id="dMsg"></p><p class="big">Your receipt code:</p><div class="receipt" id="dReceipt"></div><p style="font-size:16px;color:#5a6676">Write this code down. You may close this window when the invigilator tells you.</p><button class="btn" id="bAnother" style="margin-top:14px">Log in as another student</button></div>
+    <div class="card"><h2>&#10004; Your exam has been submitted</h2><p class="big" id="dMsg"></p><p class="big">Your receipt code:</p><div class="receipt" id="dReceipt"></div><p style="font-size:16px;color:#5a6676">Write this code down. You may close this window when the invigilator tells you.</p><button class="btn" id="bAnother" style="margin-top:14px">Log in again (if the invigilator reopened your exam) or as another student</button></div>
   </section>
 </main>
 <div id="bar">
@@ -192,7 +202,7 @@ function setNet(ok) {
 window.addEventListener('online', () => { setNet(true); lastSyncTry = 0; if (sess && sess.finished && !sess.receipt) trySubmit(); });
 window.addEventListener('offline', () => setNet(false));
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 4000); }
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.style.display = s.id === id ? 'block' : 'none'); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.style.display = s.id === id ? (id === 'exam' ? 'flex' : 'block') : 'none'); }
 function setWho() { const s = sess && sess.student; $('#whoName').textContent = s ? s.name : ''; $('#whoReg').textContent = s ? s.reg : ''; }
 
 /* ---------------- time: our own clock, which can never go backwards ---------------- */
@@ -211,10 +221,10 @@ const timeLeft = () => sess.timing.end_ms - trustedNow();
 /* ---------------- login (needs internet) ---------------- */
 async function doLogin() {
   $('#lErr').textContent = '';
-  const reg = $('#reg').value.trim(), code = $('#code').value.trim();
-  if (!reg || !code) { $('#lErr').textContent = 'Write your registration number and the exam code.'; return; }
-  creds = {reg, code}; $('#bLogin').disabled = true; $('#bLogin').textContent = 'Downloading…';
-  try { handleLogin(await api({action:'login', reg, code, device}, 4)); }
+  const code = $('#code').value.trim();
+  if (!code) { $('#lErr').textContent = 'Write your exam code.'; return; }
+  creds = {code}; $('#bLogin').disabled = true; $('#bLogin').textContent = 'Downloading…';
+  try { handleLogin(await api({action:'login', code, device}, 4)); }
   catch (e) { $('#lErr').textContent = e instanceof NetErr ? 'No internet. Connect to Wi-Fi (button at the bottom right), then try again.' : e.message; }
   $('#bLogin').disabled = false; $('#bLogin').textContent = 'Download the exam and start';
 }
@@ -222,7 +232,7 @@ function handleLogin(d) {
   if (d.state === 'approval') { sess = null; $('#whoName').textContent = d.student.name; $('#whoReg').textContent = d.student.reg; overlay('approval'); setTimeout(retryApproval, 5000); return; }
   if (d.state === 'submitted') { sess = {student:d.student, receipt:d.receipt, offset:0}; save(); showDone('Your exam was already submitted.'); return; }
   const old = LS.get('sess'), same = old && old.xid === d.xid && old.student && old.student.reg === d.student.reg && !old.receipt;
-  sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, timing:d.timing, offset:d.now - Date.now(),
+  sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, trial:!!d.trial, timing:d.timing, offset:d.now - Date.now(),
           answers:{}, answer_t:{}, lockedQ:[], events:[], warnings:0, fs:0, locked:'', ver:1, cloudVer:0, cloudAt:0, finished:null, receipt:'', announce:d.announce || '', clock_flags:[]};
   if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
   else if (d.saved) Object.assign(sess, {answers:d.saved.answers, answer_t:d.saved.answer_times, events:d.saved.events, warnings:d.saved.warnings, fs:d.saved.fullscreen_exits});
@@ -254,7 +264,7 @@ function cloudText() {
 function startExam() {
   setWho(); cloudText();
   const P = sess.paper;
-  $('#examName').innerHTML = esc(P.exam.course) + (P.exam.code ? ' (' + esc(P.exam.code) + ')' : '') + '<br>' + esc(P.exam.title);
+  $('#examName').innerHTML = esc(P.exam.course) + (P.exam.code ? ' (' + esc(P.exam.code) + ')' : '') + '<br>' + esc(P.exam.title) + (sess.trial ? '<br><b style="color:#ffd54f">TRIAL RUN</b>' : '');
   if (sess.receipt) return showDone('Thank you.');
   if (sess.finished) return showFinishing();
   buildQuestions(); show('exam'); go(0); showAnnounce();
@@ -274,7 +284,7 @@ function showAnnounce() { const a = $('#announce'), t = sess && !sess.receipt &&
 function buildQuestions() {
   const box = $('#qbox'), P = sess.paper; box.innerHTML = '';
   P.questions.forEach((q, i) => {
-    const el = document.createElement('div'); el.className = 'q'; el.id = 'q_' + q.id;
+    const el = document.createElement('div'); el.className = 'q' + (q.kind === 'tool' ? ' tool' : ''); el.id = 'q_' + q.id;
     let h = `<h2>Question ${i + 1} of ${P.questions.length}${q.marks != null ? `<span class="mk">${q.marks} mark${q.marks == 1 ? '' : 's'}</span>` : ''}</h2><div class="text">${q.text}</div><div class="fixednote">🔒 This answer is final and can no longer be changed.</div>`;
     const a = sess.answers[q.id];
     if (q.kind === 'mcq' || q.kind === 'multi') {
@@ -296,7 +306,7 @@ function buildQuestions() {
     } else if (q.kind === 'tool') {
       const t = q.tool || {}, p = new URLSearchParams({mode:'exam', q:sess.xid + '_' + sess.reg + '_' + q.id});
       Object.keys(t).forEach(k => { if (k !== 'name' && k !== 'hint' && t[k] != null && typeof t[k] !== 'object') p.set(k, t[k]); });   // every tool setting goes to the tool as a URL parameter
-      if (t.hint) h += `<div class="hint" style="margin:0 0 8px">${t.hint}</div>`;
+      if (t.hint) h += `<details class="thint"><summary>How to use this tool</summary>${t.hint}</details>`;   // folded: the tool needs the room
       h += `<div class="toolwrap"><iframe data-q="${q.id}" src="tools/${encodeURIComponent(t.name)}.html?${p}"></iframe></div>`;
     }
     if (q.hint) h += `<div class="hint">${q.hint}</div>`;
@@ -390,7 +400,7 @@ async function sync() {
   const v = sess.ver;
   try {
     const r = await api({action:'sync', xid:sess.xid, reg:sess.reg, device, token:sess.token,
-      info:{answered:sess.paper.questions.filter(answered).length, warnings:sess.warnings, fs:sess.fs, locked:sess.locked},
+      info:{answered:sess.paper.questions.filter(answered).length, warnings:sess.warnings, fs:sess.fs, locked:sess.locked, last_warn:sess.lastWarn || ''},
       copy:wantCopy ? {answers:sess.answers, answer_times:sess.answer_t, events:sess.events, warnings:sess.warnings, fullscreen_exits:sess.fs} : null});
     if (r.moved) { sess.moved = true; addEvent('moved', 'the exam continues on another computer'); save(); overlay('moved'); return; }
     if (r.submitted) { sess.receipt = r.receipt; save(); showDone('Thank you.'); return; }
@@ -417,7 +427,7 @@ function finish(reason) {
 }
 function record() {           // the same format as the hall server (mark.js reads both)
   const P = sess.paper;
-  return {format:'mct-response-1', mode:'online', exam:P.exam.id, hall:P.exam.hall, student:{reg:sess.reg, name:sess.student.name},
+  return {format:'mct-response-1', mode:'online', exam:P.exam.id, hall:P.exam.hall, version:P.exam.version || null, trial:!!sess.trial, student:{reg:sess.reg, name:sess.student.name},
     submit_reason:sess.finished ? sess.finished.reason : 'student', warnings:sess.warnings, fullscreen_exits:sess.fs,
     question_order:P.questions.map(q => q.id), answers:sess.answers, answer_times:sess.answer_t, events:sess.events,
     online:{finished_local:sess.finished ? new Date(sess.finished.t).toISOString() : null, flags:(sess.clock_flags || []).slice()}};
@@ -454,7 +464,7 @@ function isHotkey(e) {
 function onHotkey(e) { if (isHotkey(e)) { e.preventDefault(); e.stopPropagation(); backupBox(); } }
 document.addEventListener('keydown', onHotkey, true);
 function backupBox() {
-  $('#mBox').innerHTML = `<h2>Backup copy (invigilator)</h2><p>Type the <b>unlock code</b> from the dashboard. A file with this student's answers is saved to the Downloads folder; copy it to the USB stick and upload it on the dashboard.</p><p><input id="bkCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="font-size:22px;padding:8px 12px;width:180px;letter-spacing:3px"></p><div class="row"><button class="btn" id="mNo">Cancel</button><button class="btn go" id="mYes">Save the backup file</button></div>`;
+  $('#mBox').innerHTML = `<h2>Backup copy (invigilator)</h2><p>Type the <b>unlock code</b> from the dashboard. A file with this student's answers is saved to the Downloads folder; copy it to the USB stick and give it to the instructor with the other answer files.</p><p><input id="bkCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="font-size:22px;padding:8px 12px;width:180px;letter-spacing:3px"></p><div class="row"><button class="btn" id="mNo">Cancel</button><button class="btn go" id="mYes">Save the backup file</button></div>`;
   $('#modal').style.display = 'flex'; setTimeout(() => $('#bkCode').focus(), 50);
   $('#mNo').onclick = () => $('#modal').style.display = 'none';
   $('#mYes').onclick = saveBackup; $('#bkCode').onkeydown = e => { if (e.key === 'Enter') saveBackup(); };
@@ -480,7 +490,7 @@ function showDone(msg) {
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   $('#timer').textContent = 'Done'; $('#timer').classList.remove('low');
 }
-$('#bAnother').onclick = () => confirmBox('Log in as another student?', 'Only do this when the invigilator tells you.', 'Yes', () => { LS.del('sess'); sess = null; location.reload(); });
+$('#bAnother').onclick = () => confirmBox('Log in again?', 'Only do this when the invigilator tells you (for example after reopening your exam). Then type your exam code.', 'Yes', () => { LS.del('sess'); sess = null; location.reload(); });
 function confirmBox(title, html, yes, fn, waitS) {
   $('#mBox').innerHTML = `<h2>${title}</h2><p>${html}</p><div class="row"><button class="btn" id="mNo">No, go back</button><button class="btn fin" id="mYes">${esc(yes)}</button></div>`;
   $('#modal').style.display = 'flex';
@@ -537,13 +547,15 @@ async function unlock() {
   const code = ($('#ovCode').value || '').trim();
   const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + '|' + sess.reg))), b => b.toString(16).padStart(2, '0')).join('');
   if (h !== sess.paper.unlock_hash) { toast('Wrong unlock code.'); addEvent('unlock_fail', 'wrong unlock code'); save(); return; }
-  addEvent('unlocked', 'unlocked by the invigilator (' + sess.locked + ')'); sess.locked = ''; sess.fs = 0; sess.ver++; save();
+  addEvent('unlocked', 'unlocked by the invigilator (' + sess.locked + ')'); sess.locked = ''; sess.fs = 0; sess.lastWarn = 'unlocked by the invigilator'; sess.ver++; save(); syncSoon();
   overlay(null); entered = true; goFull(); setTimeout(route, 300);
 }
 
 /* ---------------- full screen + exam-room rules (all recorded on this laptop, sent with the answers) ---------------- */
 async function goFull() { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); } catch (e) {} }
 function examActive() { return !!(sess && sess.paper && !sess.finished && !sess.receipt && !sess.moved); }
+// Regular reports go every 90 s (Google handles them one at a time); a status change (warning, lock, unlock) goes within ~3 s.
+function syncSoon() { if (sess) lastSyncTry = Math.min(lastSyncTry, Date.now() - ((sess.timing && sess.timing.sync_every_s) || 90) * 1000 + 3000); }
 function warn(kind, detail) {
   if (!examActive()) return;
   sess.warnings++; addEvent('warning', kind + (detail ? ': ' + detail : ''));
@@ -552,7 +564,7 @@ function warn(kind, detail) {
     const mx = sess.paper.settings.max_fullscreen_exits;
     if (mx && sess.fs >= mx && !sess.locked) { sess.locked = 'left full screen ' + sess.fs + ' times'; addEvent('locked', sess.locked); }
   }
-  sess.ver++; save();
+  sess.lastWarn = kind; sess.ver++; save(); syncSoon();
 }
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) { entered = true; route(); return; }

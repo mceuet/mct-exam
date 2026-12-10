@@ -22,7 +22,17 @@ header select{font-size:15px;padding:6px 8px;border-radius:6px;max-width:420px}
 .btn{font-size:14px;padding:8px 14px;border-radius:6px;border:1px solid #b8c2cf;background:#fff;color:#1d2430;cursor:pointer;font-weight:600}
 .btn:hover{background:#f0f4fa}.btn.go{background:#1d7a3a;border-color:#1d7a3a;color:#fff}.btn.red{background:#b3261e;border-color:#b3261e;color:#fff}
 .btn:disabled{opacity:.45}
-main{padding:16px 18px;display:flex;gap:16px;align-items:flex-start}
+#tabs{display:flex;gap:4px;padding:8px 18px 0;background:#dfe5ee;border-bottom:1px solid #c5cedb}
+#tabs button{font-size:15px;font-weight:600;padding:9px 18px;border:1px solid #c5cedb;border-bottom:none;border-radius:8px 8px 0 0;background:#eef1f5;color:#3d4a5c;cursor:pointer}
+#tabs button.on{background:#fff;color:#1f3a5f}
+.tab{display:none;padding:16px 18px}.tab.on{display:block}
+.ctl{display:flex;gap:16px;align-items:flex-start}
+#tStud{background:#fff;min-height:calc(100vh - 110px)}
+#tStud:fullscreen{padding:24px;overflow:auto}
+#cards.big{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+#cards.big .cd{cursor:default;min-height:96px}#cards.big .cd .r{font-size:17px}#cards.big .cd .n{font-size:15px}#cards.big .cd .s{font-size:14px}
+#cards2{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:8px}
+.code b{color:#b3261e !important}
 #left{flex:1;min-width:0}
 #panel{width:380px;flex:none;background:#fff;border:1px solid #d5dbe3;border-radius:10px;padding:14px 16px;position:sticky;top:12px;max-height:calc(100vh - 110px);overflow:auto}
 .box{background:#fff;border:1px solid #d5dbe3;border-radius:10px;padding:14px 16px;margin-bottom:14px}
@@ -37,7 +47,8 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
 .cd.sel{border-color:#1f3a5f}
 .cd .r{font:700 14px Consolas,monospace}.cd .n{font-size:13px;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cd .s{font-size:12px;font-weight:600}
 .cd .w{position:absolute;top:6px;right:8px;background:#ef6c00;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700}
-.absent{background:#e4e7ec;color:#5a6676}.working{background:#d9e8fb}.quiet{background:#eef3fa;color:#3d4a5c}.approval{background:#e7d9f7}.locked{background:#ffd8a8}
+.absent{background:#e4e7ec;color:#5a6676}.working{background:#d9e8fb}.quiet{background:#eef3fa;color:#3d4a5c}.approval{background:#e7d9f7}.locked{background:#ffd8a8}.warned{background:#ffe9c7;color:#8a3b00}
+.cd.trial{border:2px dashed #6a4fb3}.cd.trial .r::after{content:' TRIAL';color:#6a4fb3;font-size:11px}
 .unsent{background:#ffe9b0}.submitted{background:#d4f0db}.late{background:#f9d0cc}
 #log{font-size:12px;max-height:300px;overflow:auto;border-top:1px solid #e3e7ed;margin-top:8px;padding-top:6px}
 #log div{padding:2px 0;border-bottom:1px dotted #e3e7ed}
@@ -55,42 +66,59 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
 </div>
 <div id="app" style="display:none">
 <header>
+  <img src="logo.jpg" alt="" style="width:40px;height:40px;border-radius:50%;background:#fff">
   <h1 id="dtitle">Invigilator dashboard</h1>
   <select id="xsel"></select>
   <span class="pill" id="status">—</span>
-  <div class="codes"><div class="code"><b id="xcode">----</b><small>EXAM CODE for students</small></div><div class="code"><b id="ucode" style="font-size:22px;color:#fff">------</b><small>unlock code (keep secret)</small></div></div>
-  <button class="btn go" id="bOpen">Open exam</button><button class="btn red" id="bClose">Close exam</button>
 </header>
-<main>
+<nav id="tabs"><button data-t="tStud" class="on">Students (projector)</button><button data-t="tCtl">Exam control</button><button data-t="tSet" class="main">Setup</button></nav>
+<!-- Tab 1: safe to show on the projector: no codes, no passwords, cards cannot be clicked -->
+<section id="tStud" class="tab on">
+  <div class="row" style="justify-content:space-between"><b id="xtitle" style="font-size:20px"></b><span><span class="muted" id="upd"></span> <button class="btn" id="bFull">Full screen</button></span></div>
+  <div id="counts"></div>
+  <div id="cards" class="big"></div>
+  <p class="muted">A card changes when that laptop is online: warnings, locks and unlocks within seconds, the rest every ~1.5 min. “Working (no news)” is normal. What counts is the green <b>Submitted</b> at the end.</p>
+</section>
+<!-- Tab 2: the invigilator's controls (not for the projector) -->
+<section id="tCtl" class="tab">
+  <div class="ctl">
   <div id="left">
     <div class="box">
-      <div class="row" style="justify-content:space-between"><b id="xtitle"></b><span class="muted" id="upd"></span></div>
-      <div id="counts"></div>
-      <div id="cards"></div>
-      <p class="muted">Students work <b>offline</b>; a card only changes when that laptop happens to be online (every ~1.5 min). “Working (no news)” is normal. What counts is the green <b>Submitted</b> at the end. Locked laptops: tell the student the <b>unlock code</b>, typed on their screen.</p>
-    </div>
-    <div class="box">
-      <h2>Exam control</h2>
+      <div class="row" style="gap:18px"><div class="code"><b id="ucode">------</b><small>unlock code (keep secret)</small></div>
+        <button class="btn go" id="bOpen">Open exam</button><button class="btn red" id="bClose">Close exam</button></div>
       <div class="row">Extra time for everyone: <input type="number" id="exAll" value="5" style="width:70px"> min <button class="btn" id="bExAll">Add</button></div>
       <div class="row">Message to all students (shown when online): <input type="text" id="ann" style="flex:1;min-width:240px" maxlength="300"><button class="btn" id="bAnn">Send</button></div>
-      <div class="row">Add a student: <input type="text" id="addReg" placeholder="Reg. no."><input type="text" id="addName" placeholder="Name"><button class="btn" id="bAdd">Add</button></div>
-      <div class="row">Backup file from a student's USB stick (made on the student laptop with the secret hotkey + unlock code): <input type="file" id="bkFile" accept=".json"><label><input type="checkbox" id="bkRep"> replace online submission</label></div>
-      <div class="row main">Invigilator password for this exam (all its halls): <input type="text" id="invPw" autocomplete="off" style="width:160px"><button class="btn" id="bInvPw">Set</button> <span class="muted" id="invPwState"></span></div>
-      <div class="row main"><a id="subLink" target="_blank" rel="noopener">Open the submissions folder on Google Drive</a> <span class="muted">(download it after the exam and give it for marking)</span></div>
+      <div class="row">Add a student: <input type="text" id="addReg" placeholder="Reg. no."><input type="text" id="addName" placeholder="Name"><input type="text" id="addCode" placeholder="Exam code (empty = new)" style="width:170px"><button class="btn" id="bAdd">Add</button></div>
     </div>
-    <div class="box main" id="verBox">
-      <h2>Versions by hall <span class="muted">(only you see this)</span></h2>
-      <p class="muted">Which version each hall writes. It can change until the first student in that hall starts; then it is fixed. Invigilators don't choose anything.</p>
-      <div id="verList"></div>
-    </div>
-    <div class="box main">
-      <h2>Upload a hall file</h2>
-      <p class="muted">The file made by <code>make_packages.py</code>, e.g. <code>DLD-SAMPLE-1_H1.json</code> (no answers inside).</p>
-      <div class="row"><input type="file" id="pkgFile" accept=".json"><label><input type="checkbox" id="pkgRep"> replace (same exam and hall already uploaded)</label></div>
-    </div>
+    <div class="box"><h2>Students <span class="muted">(click a card for details and actions)</span></h2><div id="cards2"></div></div>
   </div>
   <div id="panel"><p class="muted">Click a student card.</p></div>
-</main>
+  </div>
+</section>
+<!-- Tab 3: main admin only -->
+<section id="tSet" class="tab main">
+  <div class="box">
+    <h2>Invigilators and submissions</h2>
+    <div class="row">Invigilator password for this exam (all its halls): <input type="text" id="invPw" autocomplete="off" style="width:160px"><button class="btn" id="bInvPw">Set</button> <span class="muted" id="invPwState"></span></div>
+    <div class="row"><a id="subLink" target="_blank" rel="noopener">Open the submissions folder on Google Drive</a> <span class="muted">(download it after the exam and give it for marking)</span></div>
+  </div>
+  <div class="box" id="verBox">
+    <h2>Versions by hall <span class="muted">(only you see this)</span></h2>
+    <p class="muted">Which version each hall writes. It can change until the first student in that hall starts; then it is fixed. Invigilators don't choose anything.</p>
+    <div id="verList"></div>
+  </div>
+  <div class="box">
+    <h2>Trial run <span class="muted">(only you see this)</span></h2>
+    <p class="muted">Try the paper yourself before the exam with these trial students. They work <b>before</b> “Open exam”, do not start the exam or fix the version, and are not shown on the projector. Their answers are saved in Drive as <code>TRIAL_….json</code> (never deleted); mark them with <code>node Marking\mark.js &lt;folder&gt; --key key.json --trial</code>.</p>
+    <div id="trialList"></div>
+    <div class="row"><button class="btn" id="bTrialReset">Let the trial students start again</button> <span class="muted">(their earlier files stay in Drive)</span></div>
+  </div>
+  <div class="box">
+    <h2>Upload a hall file</h2>
+    <p class="muted">The file made by <code>make_packages.py</code>, e.g. <code>DLD-SAMPLE-1_H1.json</code> (no answers inside).</p>
+    <div class="row"><input type="file" id="pkgFile" accept=".json"><label><input type="checkbox" id="pkgRep"> replace (same exam and hall already uploaded)</label></div>
+  </div>
+</section>
 </div>
 <div id="msg"></div>
 <script>
@@ -137,37 +165,44 @@ async function refresh() {
     try { const d = await A('students'); X = Object.assign(X, d.exam); studs = d.students; draw(); $('#upd').textContent = 'Updated ' + new Date().toLocaleTimeString(); }
     catch (e) { $('#upd').textContent = 'Not updated: ' + e.message; }
   } else if (!X) { $('#xtitle').textContent = 'Upload a hall file below to begin.'; }
-  refresh._h = setTimeout(refresh, 20000);
+  refresh._h = setTimeout(refresh, 10000);
 }
 function stateOf(s) {
   if (s.pending) return ['approval', 'Needs approval'];
+  if (s.submitted && s.reopened) return ['working', 'Reopened: can log in again and continue'];
   if (s.submitted) return ['submitted', 'Submitted' + (s.late ? ' (sent ' + Math.round(s.late) + ' min after time)' : '')];
   if (!s.started) return ['absent', 'Absent'];
   if (s.finished) return ['unsent', 'Finished, not sent yet'];
   if (s.locked) return ['locked', 'Locked: ' + s.locked];
   if (Date.now() > s.end_ms) return ['unsent', 'Time up, not sent yet'];
+  if (s.warnings) return ['warned', /^unlocked/.test(s.last_warn) ? 'Unlocked, working (' + s.warnings + ' warning' + (s.warnings > 1 ? 's' : '') + ' before)' : 'Warning: ' + (s.last_warn || '') + (s.warnings > 1 ? ' (' + s.warnings + ' in all)' : '')];
   return Date.now() - s.last < 5 * 60000 ? ['working', 'Working (online)'] : ['quiet', 'Working (no news ' + Math.round((Date.now() - s.last) / 60000) + ' min)'];
 }
 function draw() {
   $('#status').textContent = X.status; $('#status').className = 'pill ' + X.status;
   $('#invPwState').innerHTML = X.has_password || X.inv_hash ? 'set (only this exam opens with it)' : '<b style="color:#b3261e">not set yet: invigilators cannot log in</b>';
-  $('#xcode').textContent = X.status === 'waiting' ? '----' : X.code; $('#ucode').textContent = X.unlock || '';
+  $('#ucode').textContent = X.unlock || '';
   $('#xtitle').textContent = X.title + (X.opened ? ' · opened ' + new Date(X.opened).toLocaleTimeString() : '') + (X.extra_all ? ' · +' + X.extra_all + ' min for all' : '');
   $('#bOpen').style.display = X.status === 'open' ? 'none' : ''; $('#bOpen').textContent = X.status === 'closed' ? 'Open again' : 'Open exam';
   $('#bClose').style.display = X.status === 'open' ? '' : 'none';
-  const groups = {}; studs.forEach(s => { const k = stateOf(s)[0]; groups[k] = (groups[k] || 0) + 1; });
-  const names = {absent:'Absent', working:'Working', quiet:'No news', approval:'Needs approval', locked:'Locked', unsent:'Not sent', submitted:'Submitted', late:'Late'};
+  $('#trialList').innerHTML = studs.filter(s => s.trial).map(s => `<div class="row"><code style="font-size:15px">${esc(s.reg)}</code> code <b style="font:700 16px Consolas,monospace">${esc(s.code)}</b> <span class="muted">${esc(stateOf(s)[1])}</span></div>`).join('') || '<p class="muted">No trial students in this hall file (make it again with make_packages.py).</p>';
+  const groups = {}; studs.filter(s => !s.trial).forEach(s => { const k = stateOf(s)[0]; groups[k] = (groups[k] || 0) + 1; });
+  const names = {absent:'Absent', working:'Working', quiet:'No news', approval:'Needs approval', warned:'Warnings', locked:'Locked', unsent:'Not sent', submitted:'Submitted', late:'Late'};
   $('#counts').innerHTML = `<span class="${filt ? '' : 'on'}" data-f="" style="background:#fff">All ${studs.length}</span>` + Object.keys(names).filter(k => groups[k]).map(k => `<span class="${k}${filt === k ? ' on' : ''}" data-f="${k}">${names[k]} ${groups[k]}</span>`).join('');
-  $('#cards').innerHTML = studs.filter(s => !filt || stateOf(s)[0] === filt).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
+  const cardsHTML = big => studs.filter(s => (!big || !s.trial) && (!filt || stateOf(s)[0] === filt)).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
+  $('#cards').innerHTML = cardsHTML(true); $('#cards2').innerHTML = cardsHTML(false);   // projector cards: no receipt, not clickable
   panel();
 }
 $('#counts').onclick = e => { const b = e.target.closest('span'); if (b) { filt = b.dataset.f; draw(); } };
-$('#cards').onclick = e => { const c = e.target.closest('.cd'); if (c) { selReg = c.dataset.r; draw(); } };
+$('#cards2').onclick = e => { const c = e.target.closest('.cd'); if (c) { selReg = c.dataset.r; draw(); } };
+$('#bTrialReset').onclick = () => { if (confirm('Let the trial students start again? Their earlier answer files stay in Drive.')) act('reset_trial', {}, 'Trial students can start again.'); };
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); };
+$('#bFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('#tStud').requestFullscreen().catch(() => {}); };
 function panel() {
   const s = studs.find(x => x.reg === selReg);
   if (!s) { $('#panel').innerHTML = '<p class="muted">Click a student card.</p>'; return; }
   const [, t] = stateOf(s), tm = v => v ? new Date(v).toLocaleTimeString() : '—';
-  $('#panel').innerHTML = `<h2 style="margin:0">${esc(s.name)}</h2><div style="font:700 16px Consolas,monospace">${esc(s.reg)}${s.ver ? ' · version ' + esc(s.ver) : ''}</div><p><b>${esc(t)}</b></p>
+  $('#panel').innerHTML = `<h2 style="margin:0">${esc(s.name)}</h2><div style="font:700 16px Consolas,monospace">${esc(s.reg)}${s.ver ? ' · version ' + esc(s.ver) : ''} · code ${esc(s.code)}</div><p><b>${esc(t)}</b></p>
     <div class="muted">Started ${tm(s.started)} · last online ${tm(s.last)} · time ends ${tm(s.end_ms)}<br>Answered ${s.answered} · warnings ${s.warnings} · full-screen exits ${s.fs} · other laptops ${s.restarts}${s.extra ? ' · extra ' + s.extra + ' min' : ''}${s.receipt ? '<br>Receipt <b>' + esc(s.receipt) + '</b>' : ''}${s.flags ? '<br><b style="color:#b3261e">' + s.flags + ' note(s) in the submission for the marker</b>' : ''}</div>
     <div class="row" style="margin-top:12px">${s.pending ? '<button class="btn go" data-a="allow">Allow the new laptop</button>' : ''}
     <button class="btn" data-a="extend" data-m="5">+5 min</button><button class="btn" data-a="extend" data-m="10">+10 min</button>
@@ -177,20 +212,19 @@ function panel() {
 }
 $('#panel').onclick = async e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
-  if (b.dataset.a === 'reopen' && !confirm('Reopen this submission? The student logs in again (internet) and can continue.')) return;
+  if (b.dataset.a === 'reopen' && !confirm('Reopen this submission?\n\nThe student clicks "Log in again" on their laptop, types their exam code (internet needed) and continues with all their answers.\nTheir time keeps counting from their first login: if it is already over, press +5 or +10 min after reopening.')) return;
   b.disabled = true;
   try { await A(b.dataset.a, {reg:selReg, min:+b.dataset.m || 0}); msg('Done.'); refresh(); } catch (err) { msg(err.message); b.disabled = false; }
 };
 async function act(op, extra, ok) { busy = true; try { await A(op, extra); msg(ok || 'Done.'); } catch (e) { msg(e.message); } busy = false; await loadExams(); refresh(); }
-$('#bOpen').onclick = () => act('open', {}, 'Exam open. Tell the students the exam code.');
+$('#bOpen').onclick = () => act('open', {}, 'Exam open. Students log in with their own exam code from the roster.');
 $('#bClose').onclick = () => { if (confirm('Close the exam? Students who have not started can no longer log in. Submissions are still accepted (late ones are marked).')) act('close'); };
 $('#bExAll').onclick = () => act('extend_all', {min:+$('#exAll').value});
 $('#bInvPw').onclick = async () => { try { const d = await A('set_password', {password: $('#invPw').value}); $('#invPw').value = ''; msg('Invigilator password set for ' + d.halls + ' hall(s) of this exam.'); await loadExams(); draw(); } catch (e) { msg(e.message); } };
 $('#bAnn').onclick = () => act('announce', {text:$('#ann').value});
-$('#bAdd').onclick = () => act('add_student', {reg:$('#addReg').value, name:$('#addName').value});
+$('#bAdd').onclick = async () => { try { const d = await A('add_student', {reg:$('#addReg').value, name:$('#addName').value, code:$('#addCode').value}); msg('Added. Exam code for this student: ' + d.code); } catch (e) { msg(e.message); } await loadExams(); refresh(); };
 function readJson(input, fn) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { input.value = ''; let j; try { j = JSON.parse(r.result); } catch (e) { msg('Not a JSON file.'); return; } fn(j); }; r.readAsText(f); }
 $('#pkgFile').onchange = () => readJson($('#pkgFile'), async j => { busy = true; try { const d = await A('upload', {pkg:j, replace:$('#pkgRep').checked}); localStorage.setItem('mcto_x', d.id); X = null; msg('Uploaded: ' + d.students + ' students, ' + d.questions + ' questions.'); } catch (e) { msg(e.message); } busy = false; await loadExams(); refresh(); });
-$('#bkFile').onchange = () => readJson($('#bkFile'), async j => { try { const d = await A('backup', {record:j, replace:$('#bkRep').checked}); msg('Backup file accepted. Receipt ' + d.receipt); refresh(); } catch (e) { msg(e.message); } });
 if (pw) tryLogin();
 </script>
 </body>

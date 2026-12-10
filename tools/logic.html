@@ -69,7 +69,8 @@ svg text{font-family:"Segoe UI",Arial,sans-serif}
 .wire.fail{stroke:#ef6c00 !important;stroke-width:3;stroke-dasharray:9 5}
 .fbadge circle{fill:#ef6c00;stroke:#fff;stroke-width:2}.fbadge text{fill:#fff;font:bold 18px sans-serif;pointer-events:none}
 #routeWarn{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;display:none;background:#fff3e0;border:2px solid #ef6c00;color:#8a3b00;border-radius:8px;padding:10px 18px;font-size:18px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.15);pointer-events:none;max-width:80%;text-align:center}
-.whit{fill:none;stroke:transparent;stroke-width:10;cursor:crosshair}
+.whit{fill:none;stroke:transparent;stroke-width:14;cursor:crosshair}
+.whit:hover{stroke:rgba(25,118,210,.22)}   /* shows that a wire can be clicked (start a wire from it, or end one on it) */
 .dot{fill:#2f5d3a}
 .lbl{font-size:12px;fill:#1d2430;font-weight:700}
 .lbl[data-p]{cursor:text}
@@ -263,7 +264,7 @@ function partBox(p) {
 }
 function circuitBounds(c) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  c.parts.forEach(p => { const b = partBox(p); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0 - 18); y1 = Math.max(y1, b.y1); });
+  c.parts.forEach(p => { const b = lbox(p); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); });
   c.wires.forEach(w => { const pts = wirePts(c, w); if (pts) pts.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
   if (x0 === Infinity) return {x0:0, y0:0, x1:400, y1:300};
   return {x0, y0, x1, y1};
@@ -281,7 +282,21 @@ function routesOf(c) {
   const val = routeAll(c); ROUTE_CACHE.set(c, {sig, val}); return val;
 }
 function hasLabelRow(p) { return p.label != null && (p.t === 'ls' || p.t === 'probe' || p.t === 'clock' || FFS.includes(p.t)); }
-function lbox(p) { const b = partBox(p); return {x0:b.x0, x1:b.x1, y0:hasLabelRow(p) ? b.y0 - 20 : b.y0, y1:b.y1}; }
+// Where a part's name goes: above the middle, unless a pin leaves the part there (e.g. PRE on top of a flip-flop):
+// then beside that pin, or below the part. Wires never have to pass through a name.
+function labelBox(p) {
+  const b = partBox(p), W = Math.max(14, String(p.label || '').length * 7.4 + 2), cx = (b.x0 + b.x1) / 2;
+  const tips = geom(p).pins.map(q => xf(p, q.x, q.y));
+  const onEdge = y => tips.filter(t => Math.abs(t.y - y) < 1).map(t => t.x).sort((a, c) => a - c);
+  const free = (x0, x1, top) => !onEdge(top ? b.y0 : b.y1).some(x => x > x0 - G - 1 && x < x1 + G + 1);
+  const top = onEdge(b.y0), cands = [[cx - W / 2, true]];
+  if (top.length) cands.push([top[0] - G - 3 - W, true], [top[top.length - 1] + G + 3, true]);
+  cands.push([cx - W / 2, false]);
+  const [x0, up] = cands.find(([x, u]) => free(x, x + W, u)) || cands[0];
+  return {x0, x1:x0 + W, tx:x0 + W / 2, ty:up ? b.y0 - 6 : b.y1 + 15, row:up ? b.y0 - G : b.y1 + G, y0:up ? b.y0 - 18 : b.y1 + 3, y1:up ? b.y0 - 3 : b.y1 + 18};
+}
+function lbox(p) { const b = partBox(p); if (!hasLabelRow(p)) return {x0:b.x0, x1:b.x1, y0:b.y0, y1:b.y1}; const L = labelBox(p);
+  return {x0:Math.min(b.x0, L.x0), x1:Math.max(b.x1, L.x1), y0:Math.min(b.y0, L.y0), y1:Math.max(b.y1, L.y1)}; }
 class Heap {
   constructor() { this.a = []; }
   get size() { return this.a.length; }
@@ -301,9 +316,10 @@ function routeAll(c) {
   let gx0 = 0, gy0 = 0, gx1 = 40, gy1 = 30;
   if (c.parts.length) { gx0 = gy0 = Infinity; gx1 = gy1 = -Infinity; }
   for (const p of c.parts) {
-    const b = partBox(p), top = hasLabelRow(p) ? b.y0 - 10 : b.y0;
-    const ax = Math.round(b.x0 / G), bx = Math.round(b.x1 / G), ay = Math.round(top / G), by = Math.round(b.y1 / G);
+    const b = partBox(p);
+    const ax = Math.round(b.x0 / G), bx = Math.round(b.x1 / G), ay = Math.round(b.y0 / G), by = Math.round(b.y1 / G);
     for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) blocked.add(K(x, y));
+    if (hasLabelRow(p)) { const L = labelBox(p), ly = Math.round(L.row / G); for (let x = Math.floor(L.x0 / G); x <= Math.ceil(L.x1 / G); x++) blocked.add(K(x, ly)); }   // the name
     gx0 = Math.min(gx0, ax); gx1 = Math.max(gx1, bx); gy0 = Math.min(gy0, ay); gy1 = Math.max(gy1, by);
   }
   gx0 -= 8; gy0 -= 8; gx1 += 8; gy1 += 8;
@@ -679,7 +695,7 @@ function partSVG(p, o = {}) {
   if (o.interactive) g.pins.forEach(q => { s += `<circle class="pin" data-p="${esc(p.id)}" data-n="${q.n}" cx="${q.x}" cy="${q.y}" r="5"/>`; });
   s += '</g>';
   if (p.label && (t === 'ls' || t === 'probe' || t === 'clock' || FFS.includes(t)))
-    s += `<text class="lbl" x="${(b.x0 + b.x1) / 2}" y="${b.y0 - 6}" text-anchor="middle"${o.interactive ? ` data-p="${esc(p.id)}"` : ' pointer-events="none"'}>${esc(p.label)}</text>`;
+    s += `<text class="lbl" x="${labelBox(p).tx}" y="${labelBox(p).ty}" text-anchor="middle"${o.interactive ? ` data-p="${esc(p.id)}"` : ' pointer-events="none"'}>${esc(p.label)}</text>`;
   return s;
 }
 function wiresSVG(c, o = {}) {
@@ -891,9 +907,9 @@ function render() {
   else if (sim.running) st = (sim.paused ? 'Simulation paused. ' : 'Simulation running. ') + 'Click a Logic State to change it. ' + st;
   const nf = routesOf(circ).fails, rw = $('#routeWarn');
   rw.style.display = nf ? 'block' : 'none';
-  if (nf) rw.textContent = '⚠ ' + (nf === 1 ? 'One wire has' : nf + ' wires have') + ' no clear path (orange dashes with !). Move parts apart to give ' + (nf === 1 ? 'it' : 'them') + ' room.';
+  if (nf) rw.textContent = '⚠ ' + (nf === 1 ? 'One wire has' : nf + ' wires have') + ' no clear path (orange dashes with !). ' + (nf === 1 ? 'It is' : 'They are') + ' still connected and the circuit works; move parts apart for a clean drawing.';
   if (!ui.drawing && !ui.placing && nf)
-    st = '<span class="warn">⚠ ' + (nf === 1 ? 'A wire has' : nf + ' wires have') + ' no clear path (orange dashes). Move parts apart.</span> ' + st;
+    st = '<span class="warn">⚠ ' + (nf === 1 ? 'A wire has' : nf + ' wires have') + ' no clear path (orange dashes): still connected and working. Move parts apart for a clean drawing.</span> ' + st;
   if (ui.flash) { st = '<span class="warn">⚠ ' + esc(ui.flash) + '</span> ' + st; ui.flash = null; }
   $('#status').innerHTML = st;
 }
@@ -941,10 +957,10 @@ function finishWire(b) {
   circ.wires.push({id:'w' + (nextId++), a:d.a, b});
   changed();
 }
-// If a part sits on top of another one, move it to the nearest free spot (keeps one grid row between parts for wires).
+// If a part sits on top of another one, move it to the nearest free spot (keeps a free lane of two grid steps between parts, so a wire can always leave every pin).
 function freeSpot(p) {
   const others = circ.parts.filter(q => q.id !== p.id).map(lbox);
-  const fits = () => { const b = lbox(p); return !others.some(o => b.x0 < o.x1 + 10 && b.x1 + 10 > o.x0 && b.y0 < o.y1 + 10 && b.y1 + 10 > o.y0); };
+  const fits = () => { const b = lbox(p); return !others.some(o => b.x0 < o.x1 + 20 && b.x1 + 20 > o.x0 && b.y0 < o.y1 + 20 && b.y1 + 20 > o.y0); };
   if (fits()) return;
   const ox = p.x, oy = p.y;
   for (let r = 1; r < 40; r++) {
@@ -1003,7 +1019,7 @@ svg.addEventListener('pointerdown', e => {
 });
 svg.addEventListener('pointermove', e => {
   const w = wpt(e);
-  if (ui.pan) { ui.view.x = ui.pan.vx - (e.clientX - ui.pan.cx) / ui.view.s; ui.view.y = ui.pan.vy - (e.clientY - ui.pan.cy) / ui.view.s; render(); return; }
+  if (ui.pan) { ui.userView = true; ui.view.x = ui.pan.vx - (e.clientX - ui.pan.cx) / ui.view.s; ui.view.y = ui.pan.vy - (e.clientY - ui.pan.cy) / ui.view.s; render(); return; }
   if (ui.placing && ui.ghost) { const g = geom(ui.ghost); ui.ghost.x = snap(w.x - g.w / 2); ui.ghost.y = snap(w.y - g.h / 2); render(); return; }
   if (ui.drawing) {
     const pinEl = e.target.closest && e.target.closest('.pin');
@@ -1050,6 +1066,7 @@ svg.addEventListener('contextmenu', e => {
   else { ui.sel = {w:wEl.dataset.w}; render(); showMenu([['Delete wire', () => delSel()]], e.clientX, e.clientY); }
 });
 svg.addEventListener('wheel', e => {
+  ui.userView = true;
   e.preventDefault();
   const w = wpt(e), f = e.deltaY < 0 ? 1.15 : 1 / 1.15, v = ui.view;
   const s = Math.min(4, Math.max(0.25, v.s * f));
@@ -1285,7 +1302,7 @@ $('#fileIn').onchange = e => {
 };
 $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 $('#bRot').onclick = () => rotSel(90); $('#bDel').onclick = delSel;
-$('#bFit').onclick = () => { fit(); render(); };
+$('#bFit').onclick = () => { ui.userView = false; fit(); render(); };
 $('#bTT').onclick = showTable;
 $('#bPlay').onclick = play; $('#bPause').onclick = pause; $('#bStop').onclick = stopSim; $('#bStep').onclick = stepClock;
 $('#hz').onchange = () => { if (sim.running && !sim.paused) startTimer(); };
@@ -1302,7 +1319,8 @@ $('#bHelp').onclick = () => openModal(`<h3>How to use</h3><table class="tt" styl
 <tr><td>Flip-flops</td><td>Change on the rising clock edge. PRE and CLR are active-low (0 = on); if left unconnected they are off.</td></tr>
 <tr><td>Undo / redo</td><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td></tr>
 <tr><td>Saving</td><td>Your work is kept in this browser automatically. Use Save to keep a file.</td></tr></table>`);
-window.addEventListener('resize', render);
+// Keep the whole circuit in view when the window changes size (e.g. the exam page shows this question), until the user zooms or pans.
+window.addEventListener('resize', () => { if (!ui.userView) fit(); render(); });
 
 /* ====================== API for the exam page (later) ====================== */
 window.LCT = {getCircuit:() => clone(circ), loadCircuit:c => { circ = normalize(c); changed(); fit(); render(); }, checkCircuit, gradeCircuit, routesOf, Sim, PRACTICE};
