@@ -7,7 +7,7 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request.url, {cache:'no-cache'}).then(r => {   // no-cache: check for a newer version every time
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(u.pathname.endsWith('/') ? new Request(u.origin + u.pathname + 'exam.html') : new Request(u.origin + u.pathname), copy)); }
     return r;
   }).catch(() => caches.match(new Request(u.origin + u.pathname + (u.pathname.endsWith('/') ? 'exam.html' : '')), {ignoreSearch: true})));

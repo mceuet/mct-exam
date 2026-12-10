@@ -84,6 +84,18 @@ table.tt th,table.tt td{border:1px solid #cfd6df;padding:6px 16px;text-align:cen
 table.tt th{background:#f1f4f8}
 .bit{width:40px;height:34px;border:1px solid #b8c2cf;background:#fff;border-radius:5px;font:700 16px Consolas,monospace;cursor:pointer;margin:0 3px}
 .bit.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+/* state-table question (kind st): diagram left, table right */
+.stwrap{display:flex;gap:16px;align-items:flex-start;margin-top:6px}.stwrap>.dg{flex:0 1 380px;min-width:240px}.stwrap>.dg svg{max-height:340px}
+table.st{border-collapse:collapse;flex:none}table.st th,table.st td{border:1px solid #cfd6df;padding:2px 4px;text-align:center;font:14px Consolas,monospace}
+table.st th{background:#f1f4f8}table.st th.g,table.st td.g{background:#f7f9fb;color:#5a6676}table.st th.f{background:#fff3e0}
+.sb{width:25px;height:25px;border:1px solid #b8c2cf;background:#fff;border-radius:4px;font:700 14px Consolas,monospace;cursor:pointer;margin:0 1px;padding:0}
+.sb.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+.ffbox{display:inline-block;background:#fff3e0;border:2px solid #ef6c00;border-radius:8px;padding:2px 10px;margin-left:14px;font-size:15px;font-weight:400;vertical-align:middle}
+#peek{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:60;cursor:pointer}
+#peek>div{background:#fff;border-radius:10px;padding:16px 20px;max-width:94vw;max-height:92vh;overflow:auto;cursor:default}#peek svg{height:72vh;width:auto;max-width:90vw}
+.peekb{font-size:15px;padding:5px 14px;border-radius:6px;border:2px solid #1f3a5f;background:#fff;color:#1f3a5f;font-weight:700;cursor:pointer;margin:0 6px 0 0}.peekb:hover{background:#eef4ff}
+.q.tool .text svg{float:right;max-height:96px;width:120px!important;margin:0 0 4px 14px;cursor:zoom-in;border:1px solid #cfd6df;border-radius:6px}
+.q.tool .text svg.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-height:82vh;height:82vh;width:auto!important;z-index:60;cursor:zoom-out;box-shadow:0 0 0 100vmax rgba(0,0,0,.5);float:none;margin:0}
 .toolwrap{position:relative}
 .toolwrap iframe{width:100%;height:calc(100vh - 370px);min-height:440px;border:1px solid #b8c2cf;border-radius:8px;display:block;background:#fff}
 .fixednote{display:none;margin:8px 0;padding:8px 12px;background:#e2e6ec;border-radius:6px;font-weight:600;color:#3d4a5c}
@@ -161,6 +173,7 @@ table.tt th{background:#f1f4f8}
     <button id="bWifi" title="Opens the Windows list of Wi-Fi networks">Connect to Wi-Fi</button>
   </div>
 </div>
+<div id="peek"></div>
 <div id="overlay"><div class="box" id="ovBox"></div></div>
 <div id="modal"><div class="card" id="mBox"></div></div>
 <div id="toast"></div>
@@ -281,13 +294,49 @@ function route() {
 }
 function showAnnounce() { const a = $('#announce'), t = sess && !sess.receipt && sess.announce; a.style.display = t ? 'block' : 'none'; a.textContent = t ? '📢 ' + t : ''; }
 
+// State-machine questions: each student's flip-flop pair (for Q1, Q0) comes from the reg. no. (same rule in mark.js and make_packages)
+const FF_PAIRS = [['dff','tff'],['tff','dff'],['dff','jkff'],['jkff','dff'],['tff','jkff'],['jkff','tff']], FFN = {dff:'D', tff:'T', jkff:'JK'};
+function pairOf(reg) {
+  const r = String(reg).toUpperCase().replace(/\s+/g, ' ').trim(), m = r.match(/(\d+)$/);
+  if (m) return FF_PAIRS[parseInt(m[1], 10) % 6];
+  let h = 2166136261; for (const ch of r) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return FF_PAIRS[h % 6];
+}
+function stCols(pair) { const c = ['Q1+', 'Q0+', 'Z']; pair.forEach((t, b) => (t === 'jkff' ? ['J', 'K'] : [FFN[t]]).forEach(x => c.push(x + (1 - b)))); return c; }
+const DG = {};
+function peek(kind, qid) {      // read-only view over the circuit tool: the state diagram, or this student's own state table
+  const P = sess.paper, stq = P.questions.find(x => x.kind === 'st'); let h = '';
+  if (kind === 'dg') h = DG[qid] || '';
+  else if (kind === 'hint') h = '<div style="max-width:640px;font-size:16px;line-height:1.5">' + ((P.questions.find(x => x.id === qid) || {}).tool || {}).hint + '</div>';
+  else if (stq) { const cols = stCols(pairOf(sess.reg)), A = sess.answers[stq.id] || {};
+    h = `<b>Your table from Question ${P.questions.indexOf(stq) + 1}</b> <span style="color:#5a6676">(to change it, go back to that question)</span><table class="st" style="margin-top:8px"><tr><th class="g">Q1</th><th class="g">Q0</th><th class="g">x</th>${cols.map(c => '<th>' + esc(c) + '</th>').join('')}</tr>` +
+      [0, 1, 2, 3, 4, 5, 6, 7].map(r => `<tr><td class="g">${r >> 2}</td><td class="g">${(r >> 1) & 1}</td><td class="g">${r & 1}</td>` + cols.map(c => `<td style="min-width:46px;font-weight:700">${(A[c] || [])[r] == null ? '·' : (A[c] || [])[r]}</td>`).join('') + '</tr>').join('') + '</table>'; }
+  $('#peek').innerHTML = `<div>${h}<div style="text-align:right;margin-top:10px"><button class="peekb">Close</button></div></div>`; $('#peek').style.display = 'flex';
+}
 function buildQuestions() {
   const box = $('#qbox'), P = sess.paper; box.innerHTML = '';
   P.questions.forEach((q, i) => {
     const el = document.createElement('div'); el.className = 'q' + (q.kind === 'tool' ? ' tool' : ''); el.id = 'q_' + q.id;
     let h = `<h2>Question ${i + 1} of ${P.questions.length}${q.marks != null ? `<span class="mk">${q.marks} mark${q.marks == 1 ? '' : 's'}</span>` : ''}</h2><div class="text">${q.text}</div><div class="fixednote">🔒 This answer is final and can no longer be changed.</div>`;
-    const a = sess.answers[q.id];
-    if (q.kind === 'mcq' || q.kind === 'multi') {
+    const a = sess.answers[q.id], pair = q.ffassign ? pairOf(sess.reg) : null;
+    const qt = pair ? q.text.split('{{ff}}').join(`<b>a ${FFN[pair[0]]} flip-flop for Q1</b> and <b>a ${FFN[pair[1]]} flip-flop for Q0</b>`) : q.text;   // this student's own pair, in the sentence
+    if (pair) h = h.replace(`<div class="text">${q.text}</div>`, () => `<div class="text">${qt}</div>`);
+    if (pair) h = h.replace('</h2>', ` <span class="ffbox">Your flip-flops: <b>Q1 &rarr; ${FFN[pair[0]]}</b>, <b>Q0 &rarr; ${FFN[pair[1]]}</b></span></h2>`);   // each student has their own pair
+    if (q.kind === 'tool' && pair) {      // circuit part of a state-machine question: the text is short, the diagram and the Q6 table open on buttons
+      const m = qt.match(/<svg[\s\S]*<\/svg>/); DG[q.id] = m ? m[0] : '';
+      h = h.replace(`<div class="text">${qt}</div>`, () => `<div class="text">${qt.replace(/<svg[\s\S]*<\/svg>/, '')} <button class="peekb" data-peek="dg" data-q="${q.id}">State diagram</button>` +
+        (P.questions.some(x => x.kind === 'st') ? `<button class="peekb" data-peek="tb" data-q="${q.id}">My table (Question ${P.questions.findIndex(x => x.kind === 'st') + 1})</button>` : '') + '</div>');
+    }
+    if (q.kind === 'st') {
+      const cols = stCols(pair), A = a || {};
+      h = h.replace(`<div class="text">${qt}</div>`, '');
+      const k = qt.indexOf('<svg');      // instructions across the top, then the diagram beside the table
+      h += `<div class="text">${k < 0 ? qt : qt.slice(0, k)}</div><div class="stwrap"><div class="dg">${k < 0 ? '' : qt.slice(k)}</div><table class="st"><tr><th class="g" colspan="3">Present state, input</th><th colspan="2">Next state</th><th>Output</th><th class="f" colspan="${cols.length - 3}">Flip-flop inputs</th></tr>` +
+        `<tr><th class="g">Q1</th><th class="g">Q0</th><th class="g">x</th>${cols.map((c, i) => `<th${i > 2 ? ' class="f"' : ''}>${esc(c)}</th>`).join('')}</tr>`;
+      for (let r = 0; r < 8; r++) h += `<tr><td class="g">${r >> 2}</td><td class="g">${(r >> 1) & 1}</td><td class="g">${r & 1}</td>` + cols.map((c, i) =>
+        '<td>' + (i > 2 ? [0, 1, 'X'] : [0, 1]).map(v => `<button class="sb${(A[c] || [])[r] === v ? ' on' : ''}" data-q="${q.id}" data-c="${c}" data-r="${r}" data-v="${v}">${v}</button>`).join('') + '</td>').join('') + '</tr>';
+      h += '</table></div>';
+    } else if (q.kind === 'mcq' || q.kind === 'multi') {
       const multi = q.kind === 'multi';
       q.opts.forEach((o, k) => {
         const on = multi ? (a || []).includes(o.id) : a === o.id;
@@ -306,7 +355,9 @@ function buildQuestions() {
     } else if (q.kind === 'tool') {
       const t = q.tool || {}, p = new URLSearchParams({mode:'exam', q:sess.xid + '_' + sess.reg + '_' + q.id});
       Object.keys(t).forEach(k => { if (k !== 'name' && k !== 'hint' && t[k] != null && typeof t[k] !== 'object') p.set(k, t[k]); });   // every tool setting goes to the tool as a URL parameter
-      if (t.hint) h += `<details class="thint"><summary>How to use this tool</summary>${t.hint}</details>`;   // folded: the tool needs the room
+      if (pair) p.set('parts', pair.filter((x, i) => pair.indexOf(x) === i).join(',') + ',' + (t.parts || ''));   // only this student's two flip-flop types
+      if (t.hint && pair) h = h.replace('</div><div class="fixednote">', () => `<button class="peekb" data-peek="hint" data-q="${q.id}">How to use the tool</button></div><div class="fixednote">`);   // state-machine question: one line less, more room for the tool
+      else if (t.hint) h += `<details class="thint"><summary>How to use this tool</summary>${t.hint}</details>`;   // folded: the tool needs the room
       h += `<div class="toolwrap"><iframe data-q="${q.id}" src="tools/${encodeURIComponent(t.name)}.html?${p}"></iframe></div>`;
     }
     if (q.hint) h += `<div class="hint">${q.hint}</div>`;
@@ -327,6 +378,7 @@ function answered(q) {
   if (a == null) return false;
   if (q.kind === 'multi') return a.length > 0;
   if (q.kind === 'tt') return a.filter(v => v === 0 || v === 1).length === (1 << q.vars.length);
+  if (q.kind === 'st') return stCols(pairOf(sess.reg)).every(c => (a[c] || []).filter(v => v != null).length === 8);
   return String(a).trim() !== '';
 }
 function drawNav() {
@@ -338,7 +390,7 @@ function markFixed() {
   sess.paper.questions.forEach(q => {
     const el = document.getElementById('q_' + q.id); if (!el) return;
     const fx = (sess.lockedQ || []).includes(q.id); el.classList.toggle('fixed', fx);
-    el.querySelectorAll('input,textarea,button.bit').forEach(x => x.disabled = fx);
+    el.querySelectorAll('input,textarea,button.bit,button.sb').forEach(x => x.disabled = fx);
   });
 }
 function go(i) {
@@ -377,6 +429,14 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { const el = e.target; if (sess && el.classList.contains('ans')) setAnswer(el.dataset.q, el.value); });
 document.addEventListener('click', e => {
+  const pk = e.target.closest('[data-peek]'); if (pk) { peek(pk.dataset.peek, pk.dataset.q); return; }
+  if (e.target.id === 'peek' || (e.target.closest('#peek') && e.target.classList.contains('peekb'))) { $('#peek').style.display = 'none'; return; }
+  const sv = e.target.closest('.q.tool .text svg'); if (sv) { sv.classList.toggle('big'); return; }   // state diagram above a circuit question: click to enlarge
+  const sb = e.target.closest('.sb');
+  if (sb) { if (sb.disabled || !canAnswer(sb.dataset.q)) return;
+    const a = Object.assign({}, sess.answers[sb.dataset.q] || {}), c = sb.dataset.c, v = sb.dataset.v === 'X' ? 'X' : +sb.dataset.v;
+    a[c] = (a[c] || new Array(8).fill(null)).slice(); a[c][+sb.dataset.r] = v; setAnswer(sb.dataset.q, a);
+    sb.parentNode.querySelectorAll('.sb').forEach(x => x.classList.toggle('on', x === sb)); return; }
   const b = e.target.closest('.bit'); if (!b || b.disabled || !canAnswer(b.dataset.q)) return;
   const q = sess.paper.questions.find(x => x.id === b.dataset.q), a = (sess.answers[q.id] || new Array(1 << q.vars.length).fill(null)).slice();
   a[+b.dataset.r] = +b.dataset.b; setAnswer(q.id, a);

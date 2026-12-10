@@ -542,6 +542,19 @@ function ruleCheck(c, rules) {
   }
   if (rules.maxGates) { const n = c.parts.filter(p => GATES.includes(p.t)).length; if (n > rules.maxGates) out.push({msg:'Use at most ' + rules.maxGates + ' gates (you used ' + n + ').', parts:[]}); }
   if (rules.ff) { const bad = c.parts.filter(p => FFS.includes(p.t) && p.t !== rules.ff); if (bad.length) out.push({msg:'Use ' + NAMES[rules.ff] + 's only.', parts:bad.map(p => p.id)}); }
+  if (rules.ffmap) {      // {Q1:'jkff', Q0:'dff'}: that output must come straight from the Q of that flip-flop type
+    const s = new Sim(clone(c));
+    Object.keys(rules.ffmap).forEach(lab => {
+      const pr = s.probes.find(x => eqL(x.p.label, lab)), want = rules.ffmap[lab]; if (!pr) return;
+      const f = s.ffs.find(f => f.q === pr.i);
+      if (!f) out.push({kind:'ffmap', msg:lab + ' must come straight from the Q output of a ' + NAMES[want] + '.', parts:[]});
+      else if (f.p.t !== want) out.push({kind:'ffmap', msg:lab + ' must be made with a ' + NAMES[want] + ' (a ' + NAMES[f.p.t] + ' was used).', parts:[f.p.id]});
+    });
+  }
+  if (rules.maxLogic != null) {   // simplest design: gates other than NOT (Q' is free from the flip-flop)
+    const n = c.parts.filter(p => GATES.includes(p.t) && p.t !== 'not').length;
+    if (n > rules.maxLogic) out.push({kind:'maxLogic', msg:'Not the simplest circuit: ' + n + ' gates (not counting NOT) where ' + rules.maxLogic + ' are enough (use the don\'t-cares X).', parts:[]});
+  }
   return out;
 }
 // Power up with every flip-flop = powerUp, apply reset (if any), then for each step: set inputs, read outputs, clock pulse, read outputs.
