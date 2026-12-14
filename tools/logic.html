@@ -576,6 +576,25 @@ function runPath(c, spec, inputs, outputs, powerUp, path) {
   }
   return {after, last, key:s.ffKey()};
 }
+// spec.allStates = state probe labels, e.g. ['Q1','Q0']: test EVERY state (flip-flops set directly), not only the states
+// reachable from power-up; otherwise a wrong design that never leaves its first state would hide the rest of its logic.
+function presetFor(c, inputs, labels, want) {     // flip-flop values that make the state probes show "want" (null: none)
+  const s0 = new Sim(clone(c)), n = s0.ffs.length; if (n > 8) return null;
+  for (let m = 0; m < (1 << n); m++) {
+    const qs = s0.ffs.map((_, i) => (m >> i) & 1), r = runFrom(c, inputs, labels, qs, inputs.map(() => 0));
+    if (labels.every((l, i) => r.pre[i] === want[i])) return qs;
+  }
+  return null;
+}
+function runFrom(c, inputs, outputs, qs, combo) {   // set the flip-flops, apply the inputs, read, one clock pulse, read
+  const cc = clone(c), st = {ff:{}, clk:0}, s = new Sim(cc, st);
+  inputs.forEach((l, i) => s.setLS(l, combo[i]));
+  s.ffs.forEach((f, i) => { st.ff[f.p.id].q = qs[i]; });
+  s.settle(false);
+  const pre = outputs.map(o => s.read(o));
+  st.clk = 1; s.settle(); st.clk = 0; s.settle();
+  return {pre, post:outputs.map(o => s.read(o))};
+}
 function checkCircuit(ref, stu, spec) {
   spec = spec || {};
   const res = {problems:[], rules:[], rows:[], seq:false, ok:0, total:0, inputs:[], outputs:[], resetRow:null};
@@ -605,6 +624,25 @@ function checkCircuit(ref, stu, spec) {
     }
   } else {
     const run = (c, pu, path) => runPath(c, spec, inputs, outputs, pu, path);
+    const AS = spec.allStates;
+    if (AS && AS.length && AS.every(l => outputs.some(o => eqL(o, l)))) {      // every state x every input
+      const isS = outputs.map(o => AS.some(l => eqL(l, o)));
+      for (let m = 0; m < (1 << AS.length); m++) {
+        const want = AS.map((_, i) => (m >> (AS.length - 1 - i)) & 1);
+        const rq = presetFor(ref, inputs, AS, want), sq = presetFor(stu, inputs, AS, want);
+        if (!rq) continue;
+        combos.forEach((combo, ci) => {
+          const r = runFrom(ref, inputs, outputs, rq, combo), s = sq ? runFrom(stu, inputs, outputs, sq, combo) : {pre:outputs.map(() => null), post:outputs.map(() => null)};
+          // per row: the next state as a whole (both bits right = 1 check); per state: the other outputs (Z) once
+          const nxt = r.post.every((e, i) => !isS[i] || (e === s.post[i] && e !== X)); res.total++; if (nxt) res.ok++;
+          res.rows.push({from:want, inp:combo, pre:r.pre, post:r.post, gpre:s.pre, gpost:s.post,
+            okPre:r.pre.map((e, i) => isS[i] ? !!sq : ci === 0 ? cmp(e, s.pre[i]) : e === s.pre[i] && e !== X),
+            okPost:r.post.map((e, i) => isS[i] ? nxt : true)});
+        });
+      }
+      res.score = res.total ? res.ok / res.total : 0;
+      return res;
+    }
     const start = run(ref, 0, []);
     if (rl) {   // reset check: must work from any power-up state (tested with all 0 and all 1)
       const g0 = run(stu, 0, []).after, g1 = run(stu, 1, []).after;
@@ -783,7 +821,7 @@ const PRACTICE = [
 ];
 
 /* ====================== APP STATE ====================== */
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(window.TOOL_PARAMS || location.search);   // TOOL_PARAMS: set when the tool is packed inside a one-file page (practice)
 const EXAM = params.get('mode') === 'exam';
 // Exam mode (embedded in the exam page): ?mode=exam&q=Q8&parts=and,or,not&in=A,B,C&out=F&clk=CLK
 const EQ = EXAM ? (params.get('q') || 'q') : null;

@@ -47,10 +47,10 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
 .cd.sel{border-color:#1f3a5f}
 .cd .r{font:700 14px Consolas,monospace}.cd .n{font-size:13px;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cd .s{font-size:12px;font-weight:600}
 .cd .w{position:absolute;top:6px;right:8px;background:#ef6c00;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700}
-.absent{background:#e4e7ec;color:#5a6676}.working{background:#d9e8fb}.quiet{background:#eef3fa;color:#3d4a5c}.approval{background:#e7d9f7}.locked{background:#ffd8a8}.warned{background:#ffe9c7;color:#8a3b00}
+.absent{background:#e4e7ec;color:#5a6676}.working{background:#d9e8fb}.attention{background:#ff9f43;color:#3a1a00}
 .cd.trial{border:2px dashed #6a4fb3}.cd.trial .r::after{content:' TRIAL';color:#6a4fb3;font-size:11px}
 .list{border-collapse:collapse;width:100%;background:#fff}.list th,.list td{border:1px solid #d5dbe3;padding:5px 8px;text-align:left;font-size:14px}.list th{background:#eef2f7;position:sticky;top:0}.list tr{cursor:pointer}.list tr:hover td{background:#f4f8ff}.list tr.trial td{color:#6a4fb3}
-.unsent{background:#ffe9b0}.submitted{background:#d4f0db}.late{background:#f9d0cc}
+.unsent{background:#ffe066}.submitted{background:#2e9e4f;color:#fff}
 #log{font-size:12px;max-height:300px;overflow:auto;border-top:1px solid #e3e7ed;margin-top:8px;padding-top:6px}
 #log div{padding:2px 0;border-bottom:1px dotted #e3e7ed}
 #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2430;color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:9}
@@ -78,7 +78,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
   <div class="row" style="justify-content:space-between"><b id="xtitle" style="font-size:20px"></b><span><span class="muted" id="upd"></span> <button class="btn" id="bFull">Full screen</button></span></div>
   <div id="counts"></div>
   <div id="cards" class="big"></div>
-  <p class="muted">A card changes when that laptop is online: warnings, locks and unlocks within seconds, the rest every ~1.5 min. “Working (no news)” is normal. What counts is the green <b>Submitted</b> at the end.</p>
+  <p class="muted">A card changes when that laptop is online: warnings, locks and unlocks within seconds, the rest every ~1.5 min. “Writing (no signal)” is normal. What counts is the green <b>Submitted</b> at the end.</p>
 </section>
 <!-- Tab 2: the invigilator's controls (not for the projector) -->
 <section id="tCtl" class="tab">
@@ -86,6 +86,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
   <div id="left">
     <div class="box">
       <div class="row" style="gap:18px"><div class="code"><b id="ucode">------</b><small>unlock code (keep secret)</small></div>
+        <div class="muted" style="max-width:300px;font-size:13px;line-height:1.4"><b>Backup of a student's answers</b> (no internet): on the student's exam page press <b id="hkey">Ctrl+Shift+Y</b>, type this code; the file goes to Downloads.</div>
         <button class="btn go" id="bOpen">Open exam</button><button class="btn red" id="bClose">Close exam</button></div>
       <div class="row">Extra time for everyone: <input type="number" id="exAll" value="5" style="width:70px"> min <button class="btn" id="bExAll">Add</button></div>
       <div class="row">Message to all students (shown when online): <input type="text" id="ann" style="flex:1;min-width:240px" maxlength="300"><button class="btn" id="bAnn">Send</button></div>
@@ -175,27 +176,28 @@ async function refresh() {
   } else if (!X) { $('#xtitle').textContent = 'Upload a hall file below to begin.'; }
   refresh._h = setTimeout(refresh, 10000);
 }
-function stateOf(s) {
-  if (s.pending) return ['approval', 'Needs approval'];
-  if (s.submitted && s.reopened) return ['working', 'Reopened: can log in again and continue'];
-  if (s.submitted) return ['submitted', 'Submitted' + (s.late ? ' (sent ' + Math.round(s.late) + ' min after time)' : '')];
-  if (!s.started) return ['absent', 'Absent'];
-  if (s.finished) return ['unsent', 'Finished, not sent yet'];
-  if (s.locked) return ['locked', 'Locked: ' + s.locked];
-  if (Date.now() > s.end_ms) return ['unsent', 'Time up, not sent yet'];
-  if (s.warnings) return ['warned', /^unlocked/.test(s.last_warn) ? 'Unlocked, working (' + s.warnings + ' warning' + (s.warnings > 1 ? 's' : '') + ' before)' : 'Warning: ' + (s.last_warn || '') + (s.warnings > 1 ? ' (' + s.warnings + ' in all)' : '')];
-  return Date.now() - s.last < 5 * 60000 ? ['working', 'Working (online)'] : ['quiet', 'Working (no news ' + Math.round((Date.now() - s.last) / 60000) + ' min)'];
+function stateOf(s) {   // 5 groups: absent, working, attention, unsent, submitted
+  if (s.pending) return ['attention', 'Needs your approval (new device)'];
+  if (s.submitted && s.reopened) return ['working', 'Writing (reopened by you)'];
+  if (s.submitted) return ['submitted', 'Submitted' + (s.late ? ' (' + Math.round(s.late) + ' min late)' : '')];
+  if (!s.started) return ['absent', 'Not started'];
+  if (s.finished) return ['unsent', 'Finished, not sent'];
+  if (s.locked) return ['attention', 'Locked: ' + s.locked];
+  if (Date.now() > s.end_ms) return ['unsent', 'Time up, not sent'];
+  const quiet = Date.now() - s.last >= 5 * 60000;   // warnings show as the orange number on the card
+  return ['working', 'Writing' + (quiet ? ' (no signal ' + Math.round((Date.now() - s.last) / 60000) + ' min)' : '') + (s.warnings && !/^unlocked/.test(s.last_warn) ? ' - last warning: ' + (s.last_warn || '') : '')];
 }
 function draw() {
   $('#status').textContent = X.status; $('#status').className = 'pill ' + X.status;
   $('#invPwState').innerHTML = X.has_password || X.inv_hash ? 'set (only this exam opens with it)' : '<b style="color:#b3261e">not set yet: invigilators cannot log in</b>';
-  $('#ucode').textContent = X.unlock || '';
-  $('#xtitle').textContent = X.title + (X.opened ? ' · opened ' + new Date(X.opened).toLocaleTimeString() : '') + (X.extra_all ? ' · +' + X.extra_all + ' min for all' : '');
+  $('#ucode').textContent = X.unlock || ''; $('#hkey').textContent = X.backup_hotkey || 'Ctrl+Shift+Y';
+  const fixTxt = t => String(t || '').replace(/â€[”“]/g, '-').replace(/Â·/g, '·');   // a dash garbled when Code.gs was pasted ("â€”")
+  $('#xtitle').textContent = fixTxt(X.title) + (X.opened ? ' · opened ' + new Date(X.opened).toLocaleTimeString() : '') + (X.extra_all ? ' · +' + X.extra_all + ' min for all' : '');
   $('#bOpen').style.display = X.status === 'open' ? 'none' : ''; $('#bOpen').textContent = X.status === 'closed' ? 'Open again' : 'Open exam';
   $('#bClose').style.display = X.status === 'open' ? '' : 'none';
   $('#trialList').innerHTML = studs.filter(s => s.trial).map(s => `<div class="row"><code style="font-size:15px">${esc(s.reg)}</code> code <b style="font:700 16px Consolas,monospace">${esc(s.code)}</b> <span class="muted">${esc(stateOf(s)[1])}</span></div>`).join('') || '<p class="muted">No trial students in this hall file (make it again with make_packages.py).</p>';
   const groups = {}; studs.filter(s => !s.trial).forEach(s => { const k = stateOf(s)[0]; groups[k] = (groups[k] || 0) + 1; });
-  const names = {absent:'Absent', working:'Working', quiet:'No news', approval:'Needs approval', warned:'Warnings', locked:'Locked', unsent:'Not sent', submitted:'Submitted', late:'Late'};
+  const names = {absent:'Not started', working:'Writing', attention:'Needs you', unsent:'Not sent', submitted:'Submitted'};
   $('#counts').innerHTML = `<span class="${filt ? '' : 'on'}" data-f="" style="background:#fff">All ${studs.filter(s => !s.trial).length}</span>` + Object.keys(names).filter(k => groups[k]).map(k => `<span class="${k}${filt === k ? ' on' : ''}" data-f="${k}">${names[k]} ${groups[k]}</span>`).join('');
   const cardsHTML = big => studs.filter(s => (!big || !s.trial) && (!filt || stateOf(s)[0] === filt)).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
   const real = studs.filter(s => !s.trial), tm = v => v ? new Date(v).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';

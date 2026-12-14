@@ -53,6 +53,7 @@ main{flex:1;overflow:auto;position:relative}
 #nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center}
 #nav button{width:46px;height:40px;border:2px solid #b8c2cf;background:#fff;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer}
 #nav button.ans{background:#d7efdc;border-color:#1d7a3a}
+#nav button.part{background:#ffe9b0;border-color:#ef6c00}
 #nav button.cur{outline:3px solid #1f3a5f;outline-offset:1px}
 #nav button.fixed{background:#e2e6ec;border-color:#8a96a8}
 #nav button:disabled{cursor:not-allowed;opacity:.5}
@@ -85,10 +86,12 @@ table.tt th{background:#f1f4f8}
 .bit{width:40px;height:34px;border:1px solid #b8c2cf;background:#fff;border-radius:5px;font:700 16px Consolas,monospace;cursor:pointer;margin:0 3px}
 .bit.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
 /* state-table question (kind st): diagram left, table right */
-.stwrap{display:flex;gap:16px;align-items:flex-start;margin-top:6px}.stwrap>.dg{flex:0 1 380px;min-width:240px}.stwrap>.dg svg{max-height:340px}
-table.st{border-collapse:collapse;flex:none}table.st th,table.st td{border:1px solid #cfd6df;padding:2px 4px;text-align:center;font:14px Consolas,monospace}
+.stwrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin-top:6px}.stwrap>.dg{flex:0 1 320px;min-width:230px;position:sticky;top:0}.stwrap>.dg svg{max-height:340px}
+table.st{border-collapse:collapse}table.st th,table.st td{border:1px solid #b8c2cf;padding:4px 5px;text-align:center;font:16px Consolas,monospace}table.st th{font-weight:700}
+table.st td.need{background:#fff4cc}table.st td.done .sb:not(.on){opacity:.35}table.st tr:hover td{outline:1px solid #e3e8ef}
+.sthelp{font-size:15px;margin:0 0 8px;line-height:2}.sthelp .sb{cursor:default;display:inline-block;line-height:30px;text-align:center}.sthelp .cnt{font-weight:700;color:#1f3a5f;margin-left:6px}
 table.st th{background:#f1f4f8}table.st th.g,table.st td.g{background:#f7f9fb;color:#5a6676}table.st th.f{background:#fff3e0}
-.sb{width:25px;height:25px;border:1px solid #b8c2cf;background:#fff;border-radius:4px;font:700 14px Consolas,monospace;cursor:pointer;margin:0 1px;padding:0}
+.sb{width:31px;height:31px;border:1px solid #9aa7b8;background:#fff;border-radius:5px;font:700 17px Consolas,monospace;cursor:pointer;margin:0 1px;padding:0}.sb:hover{background:#e6eefb}
 .sb.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
 .ffbox{display:inline-block;background:#fff3e0;border:2px solid #ef6c00;border-radius:8px;padding:2px 10px;margin-left:14px;font-size:15px;font-weight:400;vertical-align:middle}
 #peek{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:60;cursor:pointer}
@@ -302,6 +305,7 @@ function pairOf(reg) {
   let h = 2166136261; for (const ch of r) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return FF_PAIRS[h % 6];
 }
+const colName = c => c === 'Q1+' ? 'Q1(t+1)' : c === 'Q0+' ? 'Q0(t+1)' : c;   // shown names; answers keep Q1+/Q0+
 function stCols(pair) { const c = ['Q1+', 'Q0+', 'Z']; pair.forEach((t, b) => (t === 'jkff' ? ['J', 'K'] : [FFN[t]]).forEach(x => c.push(x + (1 - b)))); return c; }
 const DG = {};
 function peek(kind, qid) {      // read-only view over the circuit tool: the state diagram, or this student's own state table
@@ -309,11 +313,12 @@ function peek(kind, qid) {      // read-only view over the circuit tool: the sta
   if (kind === 'dg') h = DG[qid] || '';
   else if (kind === 'hint') h = '<div style="max-width:640px;font-size:16px;line-height:1.5">' + ((P.questions.find(x => x.id === qid) || {}).tool || {}).hint + '</div>';
   else if (stq) { const cols = stCols(pairOf(sess.reg)), A = sess.answers[stq.id] || {};
-    h = `<b>Your table from Question ${P.questions.indexOf(stq) + 1}</b> <span style="color:#5a6676">(to change it, go back to that question)</span><table class="st" style="margin-top:8px"><tr><th class="g">Q1</th><th class="g">Q0</th><th class="g">x</th>${cols.map(c => '<th>' + esc(c) + '</th>').join('')}</tr>` +
+    h = `<b>Your table from Question ${P.questions.indexOf(stq) + 1}</b> <span style="color:#5a6676">(to change it, go back to that question)</span><table class="st" style="margin-top:8px"><tr><th class="g">Q1(t)</th><th class="g">Q0(t)</th><th class="g">x</th>${cols.map(c => '<th>' + esc(colName(c)) + '</th>').join('')}</tr>` +
       [0, 1, 2, 3, 4, 5, 6, 7].map(r => `<tr><td class="g">${r >> 2}</td><td class="g">${(r >> 1) & 1}</td><td class="g">${r & 1}</td>` + cols.map(c => `<td style="min-width:46px;font-weight:700">${(A[c] || [])[r] == null ? '·' : (A[c] || [])[r]}</td>`).join('') + '</tr>').join('') + '</table>'; }
   $('#peek').innerHTML = `<div>${h}<div style="text-align:right;margin-top:10px"><button class="peekb">Close</button></div></div>`; $('#peek').style.display = 'flex';
 }
 function buildQuestions() {
+  if (sess && !sess.uaLogged) { addEvent('browser', navigator.userAgent.slice(0, 200) + ' · window ' + innerWidth + '×' + innerHeight); sess.uaLogged = true; }   // helps to explain a problem afterwards
   const box = $('#qbox'), P = sess.paper; box.innerHTML = '';
   P.questions.forEach((q, i) => {
     const el = document.createElement('div'); el.className = 'q' + (q.kind === 'tool' ? ' tool' : ''); el.id = 'q_' + q.id;
@@ -331,11 +336,11 @@ function buildQuestions() {
       const cols = stCols(pair), A = a || {};
       h = h.replace(`<div class="text">${qt}</div>`, '');
       const k = qt.indexOf('<svg');      // instructions across the top, then the diagram beside the table
-      h += `<div class="text">${k < 0 ? qt : qt.slice(0, k)}</div><div class="stwrap"><div class="dg">${k < 0 ? '' : qt.slice(k)}</div><table class="st"><tr><th class="g" colspan="3">Present state, input</th><th colspan="2">Next state</th><th>Output</th><th class="f" colspan="${cols.length - 3}">Flip-flop inputs</th></tr>` +
-        `<tr><th class="g">Q1</th><th class="g">Q0</th><th class="g">x</th>${cols.map((c, i) => `<th${i > 2 ? ' class="f"' : ''}>${esc(c)}</th>`).join('')}</tr>`;
+      h += `<div class="text">${k < 0 ? qt : qt.slice(0, k)}</div><div class="stwrap"><div class="dg">${k < 0 ? '' : qt.slice(k)}</div><div><div class="sthelp">In every <span style="background:#fff4cc;padding:2px 6px;border:1px solid #e0c870">yellow</span> cell click <b>one</b> button (<span class="sb">0</span><span class="sb">1</span><span class="sb">X</span>). The one you choose turns dark: <span class="sb on">1</span> <span class="cnt" id="stc-${q.id}">${cols.reduce((t, c) => t + (A[c] || []).filter(v => v != null).length, 0)} of ${cols.length * 8} cells filled</span></div><table class="st"><tr><th class="g" colspan="3">Present state<br>and input</th><th colspan="2">Next state</th><th>Output</th><th class="f" colspan="${cols.length - 3}">Flip-flop inputs</th></tr>` +
+        `<tr><th class="g">Q1(t)</th><th class="g">Q0(t)</th><th class="g">x</th>${cols.map((c, i) => `<th${i > 2 ? ' class="f"' : ''}>${esc(colName(c))}</th>`).join('')}</tr>`;
       for (let r = 0; r < 8; r++) h += `<tr><td class="g">${r >> 2}</td><td class="g">${(r >> 1) & 1}</td><td class="g">${r & 1}</td>` + cols.map((c, i) =>
-        '<td>' + (i > 2 ? [0, 1, 'X'] : [0, 1]).map(v => `<button class="sb${(A[c] || [])[r] === v ? ' on' : ''}" data-q="${q.id}" data-c="${c}" data-r="${r}" data-v="${v}">${v}</button>`).join('') + '</td>').join('') + '</tr>';
-      h += '</table></div>';
+        `<td class="${(A[c] || [])[r] == null ? 'need' : 'done'}">` + (i > 2 ? [0, 1, 'X'] : [0, 1]).map(v => `<button class="sb${(A[c] || [])[r] === v ? ' on' : ''}" data-q="${q.id}" data-c="${c}" data-r="${r}" data-v="${v}">${v}</button>`).join('') + '</td>').join('') + '</tr>';
+      h += '</table></div></div>';
     } else if (q.kind === 'mcq' || q.kind === 'multi') {
       const multi = q.kind === 'multi';
       q.opts.forEach((o, k) => {
@@ -358,12 +363,26 @@ function buildQuestions() {
       if (pair) p.set('parts', pair.filter((x, i) => pair.indexOf(x) === i).join(',') + ',' + (t.parts || ''));   // only this student's two flip-flop types
       if (t.hint && pair) h = h.replace('</div><div class="fixednote">', () => `<button class="peekb" data-peek="hint" data-q="${q.id}">How to use the tool</button></div><div class="fixednote">`);   // state-machine question: one line less, more room for the tool
       else if (t.hint) h += `<details class="thint"><summary>How to use this tool</summary>${t.hint}</details>`;   // folded: the tool needs the room
-      h += `<div class="toolwrap"><iframe data-q="${q.id}" src="tools/${encodeURIComponent(t.name)}.html?${p}"></iframe></div>`;
+      h += `<div class="toolnote" style="display:none;background:#fff4cc;border:1px solid #e0c870;border-radius:6px;padding:6px 10px;margin-bottom:6px">The circuit tool is loading. It needs the internet once: check the Wi-Fi. It tries again by itself every few seconds; your other answers are safe.</div>` +
+        `<div class="toolwrap"><iframe data-q="${q.id}" src="tools/${encodeURIComponent(t.name)}.html?${p}"></iframe></div>`;
     }
     if (q.hint) h += `<div class="hint">${q.hint}</div>`;
     el.innerHTML = h; box.appendChild(el);
     const fr = el.querySelector('iframe');
     if (fr) fr.addEventListener('load', () => {
+      // Did the tool page really load? A network blip at that moment leaves an empty frame (or a browser error page,
+      // which cannot be read). Then: show a note, log it, and try again every few seconds; nothing else is lost.
+      let okTool = false; try { const d = fr.contentWindow.document; okTool = !!(d && d.body && d.body.childElementCount); } catch (e) {}
+      const note = el.querySelector('.toolnote');
+      if (!okTool) {
+        fr.dataset.fails = +(fr.dataset.fails || 0) + 1;
+        if (fr.dataset.fails === '1') addEvent('tool', 'the circuit tool did not load (no internet at that moment?); trying again');
+        if (note) note.style.display = 'block';
+        setTimeout(() => { fr.src = fr.getAttribute('src'); }, 4000);      // setting src again loads it again
+        return;
+      }
+      if (fr.dataset.fails) { addEvent('tool', 'the circuit tool loaded after ' + fr.dataset.fails + ' failed tries'); delete fr.dataset.fails; }
+      if (note) note.style.display = 'none';
       try { fr.contentWindow.document.addEventListener('keydown', onHotkey, true); } catch (e) {}   // hotkey also works while the circuit tool has the keyboard
       const v = sess.answers[q.id];
       if (v != null) fr.contentWindow.postMessage({mct:'load', answer:v}, '*');   // restore (reload, or another laptop)
@@ -381,10 +400,16 @@ function answered(q) {
   if (q.kind === 'st') return stCols(pairOf(sess.reg)).every(c => (a[c] || []).filter(v => v != null).length === 8);
   return String(a).trim() !== '';
 }
+function partly(q) {      // a table started but not complete (amber in the question list)
+  const a = sess.answers[q.id]; if (a == null || answered(q)) return false;
+  if (q.kind === 'st') return Object.values(a).some(c => (c || []).some(v => v != null));
+  if (q.kind === 'tt') return a.some(v => v === 0 || v === 1);
+  return false;
+}
 function drawNav() {
   const P = sess.paper, back = P.settings.allow_back, L = sess.lockedQ || [];
-  $('#nav').innerHTML = P.questions.map((q, i) => `<button class="${answered(q) ? 'ans' : ''}${i === cur ? ' cur' : ''}${L.includes(q.id) ? ' fixed' : ''}" data-i="${i}"${!back && i < cur ? ' disabled' : ''} title="Question ${i + 1}">${i + 1}</button>`).join('') +
-    `<span class="legend">${P.questions.filter(answered).length} of ${P.questions.length} answered · green = answered${L.length ? ' · grey = final' : ''}</span>`;
+  $('#nav').innerHTML = P.questions.map((q, i) => `<button class="${answered(q) ? 'ans' : partly(q) ? 'part' : ''}${i === cur ? ' cur' : ''}${L.includes(q.id) ? ' fixed' : ''}" data-i="${i}"${!back && i < cur ? ' disabled' : ''} title="Question ${i + 1}">${i + 1}</button>`).join('') +
+    `<span class="legend">${P.questions.filter(answered).length} of ${P.questions.length} answered · green = answered${P.questions.some(partly) ? ' · amber = not complete' : ''}${L.length ? ' · grey = final' : ''}</span>`;
 }
 function markFixed() {
   sess.paper.questions.forEach(q => {
@@ -436,7 +461,9 @@ document.addEventListener('click', e => {
   if (sb) { if (sb.disabled || !canAnswer(sb.dataset.q)) return;
     const a = Object.assign({}, sess.answers[sb.dataset.q] || {}), c = sb.dataset.c, v = sb.dataset.v === 'X' ? 'X' : +sb.dataset.v;
     a[c] = (a[c] || new Array(8).fill(null)).slice(); a[c][+sb.dataset.r] = v; setAnswer(sb.dataset.q, a);
-    sb.parentNode.querySelectorAll('.sb').forEach(x => x.classList.toggle('on', x === sb)); return; }
+    sb.parentNode.querySelectorAll('.sb').forEach(x => x.classList.toggle('on', x === sb)); sb.parentNode.className = 'done';
+    const cn = document.getElementById('stc-' + sb.dataset.q); if (cn) { const cs = Object.values(a); cn.textContent = cs.reduce((t, x) => t + x.filter(v => v != null).length, 0) + ' of ' + sb.closest('table').querySelectorAll('td:not(.g)').length + ' cells filled'; }
+    return; }
   const b = e.target.closest('.bit'); if (!b || b.disabled || !canAnswer(b.dataset.q)) return;
   const q = sess.paper.questions.find(x => x.id === b.dataset.q), a = (sess.answers[q.id] || new Array(1 << q.vars.length).fill(null)).slice();
   a[+b.dataset.r] = +b.dataset.b; setAnswer(q.id, a);
@@ -453,7 +480,8 @@ window.addEventListener('message', e => {                 // answers from the to
 async function sync() {
   if (!sess || !sess.token || !sess.paper || sess.receipt || sess.finished || sess.moved || syncing) return;
   const T = sess.timing;
-  if (Date.now() - lastSyncTry < (T.sync_every_s || 90) * 1000) return;
+  const every = timeLeft() < 180000 ? 30 : (T.sync_every_s || 90);     // last 3 minutes: ask more often, so extra time arrives in time
+  if (Date.now() - lastSyncTry < every * 1000) return;
   if (navigator.onLine === false) { setNet(false); lastSyncTry = Date.now() - (T.sync_every_s || 90) * 1000 + 15000; return; }
   syncing = true; lastSyncTry = Date.now();
   const wantCopy = sess.ver !== sess.cloudVer && Date.now() - (sess.cloudAt || 0) > (T.cloud_copy_every_s || 180) * 1000;
@@ -477,7 +505,7 @@ async function sync() {
 
 /* ---------------- finishing + submitting ---------------- */
 $('#bFinish').onclick = () => {
-  const P = sess.paper, left = P.questions.map((q, i) => answered(q) ? null : i + 1).filter(Boolean);
+  const P = sess.paper, left = P.questions.map((q, i) => answered(q) ? null : (i + 1) + (partly(q) ? ' (not complete)' : '')).filter(Boolean);
   confirmBox('Finish the exam?', `You have answered <b>${P.questions.length - left.length} of ${P.questions.length}</b> questions.` + (left.length ? `<br>Not answered: <b>${left.join(', ')}</b>.` : '') + '<br><br>After you finish, you <b>cannot change</b> any answer. You will need the internet to send your answers.', 'Yes, finish my exam', () => finish('student'), 3);
 };
 function finish(reason) {
@@ -583,6 +611,7 @@ function confirmBox(title, html, yes, fn, waitS) {
 }
 
 /* ---------------- one-second tick: timer, time-up, sync ---------------- */
+let endCheck = 0;
 setInterval(() => {
   if (!sess || !sess.paper || sess.receipt) return;
   if (sess.finished) return;
@@ -590,7 +619,14 @@ setInterval(() => {
   const m = Math.floor(left / 60), s = Math.floor(left % 60);
   $('#timer').textContent = (m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
   $('#timer').classList.toggle('low', left < 300);
-  if (left <= 0) { finish('time_up'); return; }
+  if (left <= 0) {      // time is up: first ask the server once whether the invigilator gave extra time (up to 8 s), then submit
+    if (endCheck === 0 && navigator.onLine !== false) {
+      endCheck = Date.now(); lastSyncTry = 0;
+      const ask = async () => { const t0 = Date.now(); while (syncing && Date.now() - t0 < 7000) await new Promise(r => setTimeout(r, 250)); await sync(); };   // a sync already running: wait for it
+      Promise.race([ask(), new Promise(r => setTimeout(r, 8000))]).then(() => { if (timeLeft() <= 0) finish('time_up'); else endCheck = 0; });
+    } else if (endCheck === 0) finish('time_up');
+    return;
+  }
   sync();
 }, 1000);
 
