@@ -258,7 +258,7 @@ function handleLogin(d) {
   const old = LS.get('sess'), same = old && old.xid === d.xid && old.student && old.student.reg === d.student.reg && !old.receipt;
   sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, trial:!!d.trial, timing:d.timing, offset:d.now - Date.now(),
           answers:{}, answer_t:{}, lockedQ:[], events:[], warnings:0, fs:0, locked:'', ver:1, cloudVer:0, cloudAt:0, finished:null, receipt:'', announce:d.announce || '', clock_flags:[]};
-  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, goAt:old.goAt, mlockSeen:old.mlockSeen, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
+  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, goAt:old.goAt, mlockSeen:old.mlockSeen, monSkip:old.monSkip, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
   else if (d.saved) Object.assign(sess, {answers:d.saved.answers, answer_t:d.saved.answer_times, events:d.saved.events, warnings:d.saved.warnings, fs:d.saved.fullscreen_exits});
   sess.cloudVer = same ? 0 : 1;
   try { localStorage.setItem('mcto_lastT', '0'); } catch (e) {}
@@ -714,10 +714,14 @@ function monText() { return monOn() ? 'Monitor connected ✓' : 'Monitor not con
 function monHTML() { if (monMode() === 'off') return '';
   return `<div id="monBox"><b>Exam monitor</b> (${monNeeded() ? 'required' : 'asked'} by your teacher). It records which programs run during the exam and how keys and clicks arrive, never what you type, and stops by itself when you submit.
   <ol><li><button class="btn" id="monCopy">Copy the monitor command</button></li><li>Press the <b>Windows key</b>, type <b>powershell</b>, press <b>Enter</b> (not as administrator).</li><li><b>Right-click</b> inside the PowerShell window to paste, then press <b>Enter</b>. Keep that window open.</li></ol>
-  <div id="monSt" class="${monOn() ? 'ok' : 'no'}">${monText()}</div></div>`; }
+  <div id="monSt" class="${monOn() ? 'ok' : 'no'}">${monText()}</div>${monNeeded() ? `<div id="monSkipBox" style="margin-top:8px;font-size:13px">Monitor will not start? Raise your hand. <b>Invigilator:</b> <input id="monSkipCode" type="password" placeholder="unlock code" style="width:110px"> <button class="btn" id="monSkipBtn">Start without monitor</button></div>` : ''}</div>`; }
+async function monSkip() { const code = ($('#monSkipCode').value || '').trim();   // the invigilator lets this student start without the monitor (same unlock code)
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + '|' + sess.reg))), b => b.toString(16).padStart(2, '0')).join('');
+  if (h !== sess.paper.unlock_hash) { toast('Wrong unlock code.'); addEvent('unlock_fail', 'wrong unlock code (start without monitor)'); save(); return; }
+  sess.monSkip = true; addEvent('monitor', 'INVIGILATOR ALLOWED START WITHOUT THE MONITOR'); sess.lastWarn = 'started without the monitor (allowed by the invigilator)'; sess.ver++; save(); syncSoon(); monShow(); }
 async function monCopy() { const t = monCmd(); try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
   $('#monCopy').textContent = 'Copied ✓ now paste it in PowerShell'; addEvent('monitor', 'monitor command copied'); save(); }
-function monShow() { const st = $('#monSt'); if (!st) return; st.className = monOn() ? 'ok' : 'no'; st.textContent = monText(); const b = $('#ovBtn'); if (b && monNeeded()) b.disabled = !monOn(); }
+function monShow() { const st = $('#monSt'); if (!st) return; st.className = monOn() ? 'ok' : 'no'; st.textContent = monText(); const b = $('#ovBtn'); if (b && monNeeded()) b.disabled = !monOn() && !sess.monSkip; const k = $('#monSkipBox'); if (k) k.style.display = monOn() || sess.monSkip ? 'none' : ''; if (sess.monSkip && !monOn()) st.textContent = 'Allowed by the invigilator to start without the monitor.'; }
 setInterval(() => { if (monMode() !== 'off' && $('#overlay').dataset.k === 'enter') { monShow(); if (!monOn()) syncSoon(); } }, 4000);
 function overlay(kind) {
   const o = $('#overlay');
@@ -739,6 +743,7 @@ function overlay(kind) {
   o.style.display = 'flex';
   const b = $('#ovBtn');
   if (kind === 'enter' && $('#monCopy')) $('#monCopy').onclick = monCopy;
+  if (kind === 'enter' && $('#monSkipBtn')) $('#monSkipBtn').onclick = monSkip;
   if (b && (kind === 'locked' || kind === 'autofill')) b.onclick = unlock;
   else if (b) b.onclick = () => { netUntil = 0; entered = true; wifiBack(); goFull(); setTimeout(() => { o.dataset.k = ''; route(); }, 300); };
 }

@@ -39,9 +39,9 @@ header select{font-size:15px;padding:6px 8px;border-radius:6px;max-width:420px}
 .box h2{font-size:16px;margin:0 0 10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
 input[type=text],input[type=password],input[type=number]{font-size:15px;padding:7px 9px;border:1px solid #b8c2cf;border-radius:6px}
-#counts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-#counts span{padding:5px 10px;border-radius:14px;font-weight:600;font-size:13px;cursor:pointer;border:2px solid transparent}
-#counts span.on{border-color:#1f3a5f}.alarm{background:#b3261e!important;color:#fff!important;font-weight:800}.cd.alarm{outline:4px solid #ffd400;animation:blink 1s step-end infinite}@keyframes blink{50%{outline-color:#b3261e}}.cd.flag{outline:4px solid #ffd400;animation:blink 1s step-end infinite}.cd .fl{color:#8a1c14;font-weight:800;background:#fff3c4;border-radius:4px;padding:1px 4px;margin:3px 0}#counts span.flagf{background:#fff3c4;color:#8a1c14;border-color:#ffd400}#counts span.monf{background:#eceff3;color:#333}#counts span.warnf{background:#fde2e1;color:#8a1c14;border-color:#e8a29c}#counts span.warnf.on{border-color:#1f3a5f}
+#counts,#counts2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#counts span,#counts2 span{padding:5px 10px;border-radius:14px;font-weight:600;font-size:13px;cursor:pointer;border:2px solid transparent}
+#counts span.on,#counts2 span.on{border-color:#1f3a5f}.alarm{background:#b3261e!important;color:#fff!important;font-weight:800}.cd.alarm{outline:4px solid #ffd400;animation:blink 1s step-end infinite}@keyframes blink{50%{outline-color:#b3261e}}.cd.flag{outline:4px solid #ffd400;animation:blink 1s step-end infinite}.cd .fl{color:#8a1c14;font-weight:800;background:#fff3c4;border-radius:4px;padding:1px 4px;margin:3px 0}#counts span.flagf,#counts2 span.flagf{background:#fff3c4;color:#8a1c14;border-color:#ffd400}#counts span.monf,#counts2 span.monf{background:#eceff3;color:#333}#counts span.warnf,#counts2 span.warnf{background:#fde2e1;color:#8a1c14;border-color:#e8a29c}#counts span.warnf.on,#counts2 span.warnf.on{border-color:#1f3a5f}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:8px}
 .cd{border-radius:8px;padding:8px 10px;cursor:pointer;border:2px solid transparent;min-height:86px;position:relative}
 .cd.sel{border-color:#1f3a5f}
@@ -92,7 +92,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
       <div class="row">Message to all students (shown when online): <input type="text" id="ann" style="flex:1;min-width:240px" maxlength="300"><button class="btn" id="bAnn">Send</button></div>
       <div class="row">Add a student: <input type="text" id="addReg" placeholder="Reg. no."><input type="text" id="addName" placeholder="Name"><input type="text" id="addCode" placeholder="Exam code (empty = new)" style="width:170px"><button class="btn" id="bAdd">Add</button></div>
     </div>
-    <div class="box"><h2>Students <span class="muted">(click a card for details and actions)</span></h2><div id="cards2"></div></div>
+    <div class="box"><h2>Students <span class="muted">(click a card for details and actions)</span></h2><div id="counts2" class="counts"></div><div id="cards2"></div></div>
   </div>
   <div id="panel"><p class="muted">Click a student card.</p></div>
   </div>
@@ -221,10 +221,10 @@ function draw() {
   $('#lCount').textContent = '(' + real.length + ' students' + (studs.length > real.length ? ' + ' + (studs.length - real.length) + ' trial' : '') + ')';
   $('#slist').innerHTML = '<tr><th>#</th><th>Reg. no.</th><th>Name</th><th>Exam code</th><th>Status</th><th>Answered</th><th>Warnings</th><th>Last warning</th><th>Started</th><th>Last online</th><th>Receipt</th></tr>' +
     real.concat(studs.filter(s => s.trial)).map((s, i) => `<tr data-r="${esc(s.reg)}"${s.trial ? ' class="trial"' : ''}><td>${i + 1}</td><td>${esc(s.reg)}</td><td>${esc(s.name)}${s.trial ? ' (trial)' : ''}</td><td style="font-family:Consolas,monospace">${esc(s.code)}</td><td>${esc(stateOf(s)[1])}</td><td>${s.started ? s.answered : ''}</td><td>${s.warnings || ''}</td><td>${esc(s.last_warn)}</td><td>${tm(s.started)}</td><td>${tm(s.last)}</td><td>${esc(s.receipt)}</td></tr>`).join('');
-  $('#cards').innerHTML = cardsHTML(true); $('#cards2').innerHTML = cardsHTML(false);   // projector cards: no receipt, not clickable
+  $('#cards').innerHTML = cardsHTML(true); $('#cards2').innerHTML = cardsHTML(false); $('#counts2').innerHTML = $('#counts').innerHTML;   // same filters on Exam control   // projector cards: no receipt, not clickable
   panel();
 }
-$('#counts').onclick = e => { const b = e.target.closest('span'); if (b) { filt = b.dataset.f; draw(); } };
+$('#counts').onclick = $('#counts2').onclick = e => { const b = e.target.closest('span'); if (b) { filt = b.dataset.f; draw(); } };
 $('#cards2').onclick = e => { const c = e.target.closest('.cd'); if (c) { selReg = c.dataset.r; draw(); } };
 $('#bTrialReset').onclick = () => { if (confirm('Let the trial students start again? Their earlier answer files stay in Drive.')) act('reset_trial', {}, 'Trial students can start again.'); };
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); };
