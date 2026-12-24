@@ -258,7 +258,7 @@ function handleLogin(d) {
   const old = LS.get('sess'), same = old && old.xid === d.xid && old.student && old.student.reg === d.student.reg && !old.receipt;
   sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, trial:!!d.trial, timing:d.timing, offset:d.now - Date.now(),
           answers:{}, answer_t:{}, lockedQ:[], events:[], warnings:0, fs:0, locked:'', ver:1, cloudVer:0, cloudAt:0, finished:null, receipt:'', announce:d.announce || '', clock_flags:[]};
-  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, goAt:old.goAt, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
+  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, goAt:old.goAt, mlockSeen:old.mlockSeen, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
   else if (d.saved) Object.assign(sess, {answers:d.saved.answers, answer_t:d.saved.answer_times, events:d.saved.events, warnings:d.saved.warnings, fs:d.saved.fullscreen_exits});
   sess.cloudVer = same ? 0 : 1;
   try { localStorage.setItem('mcto_lastT', '0'); } catch (e) {}
@@ -461,8 +461,8 @@ function autoFill(how) {
   if (/^AUTOMATIC/.test(sess.locked)) return;      // already locked for this: one report, not one per click
   sess.warnings++;
   addEvent('autofill', how + ' · question ' + (cur + 1));
-  if (!sess.locked) { sess.locked = 'AUTOMATIC ANSWER FILLING DETECTED (' + how + ')'; addEvent('locked', sess.locked); }
-  sess.lastWarn = 'AUTOMATIC ANSWER FILLING: ' + how; sess.ver++; save(); syncSoon(); route();
+  if (!sess.locked) { sess.locked = 'AUTOMATIC INPUT DETECTED (' + how + ')'; addEvent('locked', sess.locked); }
+  sess.lastWarn = 'AUTOMATIC INPUT: ' + how; sess.ver++; save(); syncSoon(); route();
 }
 /* "WATCH THIS STUDENT": evidence that is not proof (the AI trap below). Never locks: the invigilator's card turns red with
    the reason and the invigilator goes and looks. The student is not told. */
@@ -528,7 +528,7 @@ window.addEventListener('message', e => {                 // answers from the to
 async function sync() {
   if (!sess || !sess.token || !sess.paper || sess.receipt || sess.finished || sess.moved || syncing) return;
   const T = sess.timing;
-  const every = timeLeft() < 180000 ? 30 : (T.sync_every_s || 90);     // last 3 minutes: ask more often, so extra time arrives in time
+  const every = timeLeft() < 180000 || (sess.monLast && monMode() !== 'off') ? 30 : (T.sync_every_s || 90);   // with the monitor: every 30 s, so a robot/remote-control lock arrives fast     // last 3 minutes: ask more often, so extra time arrives in time
   if (Date.now() - lastSyncTry < every * 1000) return;
   if (navigator.onLine === false) { setNet(false); lastSyncTry = Date.now() - (T.sync_every_s || 90) * 1000 + 15000; return; }
   syncing = true; lastSyncTry = Date.now();
@@ -548,6 +548,7 @@ async function sync() {
     if (r.copied) { sess.cloudVer = v; sess.cloudAt = Date.now(); }
     if (r.mon) { if (!sess.monLast) addEvent('monitor', 'monitor connected'); sess.monLast = r.mon; }
     (r.mlog || []).forEach(m => { sess.monSeen = sess.monSeen || []; const k = m.t + m.d; if (!sess.monSeen.includes(k)) { sess.monSeen.push(k); if (sess.monSeen.length > 200) sess.monSeen.shift(); addEvent('monitor', m.d + ' (monitor, ' + m.t + ')'); } });
+    if (r.mlock && sess.goAt && r.mlock > sess.goAt && r.mlock > (sess.mlockSeen || 0)) { sess.mlockSeen = r.mlock; autoFill('ROBOT OR REMOTE CONTROL: ' + (r.mlock_why || 'input sent by a program')); }   // seen by the laptop monitor
     monShow();
     sess.announce = r.announce; showAnnounce(); save(); cloudText();
   } catch (e) {
@@ -728,7 +729,7 @@ function overlay(kind) {
   const T = {
     approval:['Waiting for the invigilator', 'You already started this exam on another computer or browser. The invigilator must allow you to continue here. Raise your hand. Your answers that reached the internet will be restored.<br><br>This page needs the internet until the invigilator allows it.', ''],
     moved:['This exam continues on another computer', 'The invigilator allowed you to continue on another computer, so this one is closed.', ''],
-    autofill:['⚠ AUTOMATIC ANSWER FILLING DETECTED', '<b>Answers on this laptop were filled in by a program, not by you.</b><br>Your exam is locked and this has been reported to the invigilator and your teacher, with the time and question.<br><br>Reason: <b>' + esc(sess && sess.locked) + '</b>.<br>Close every other program and browser extension, then raise your hand. Only the invigilator can unlock this exam.', '<div><input id="ovCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div><button class="btn go" id="ovBtn">Unlock</button>'],
+    autofill:['⚠ AUTOMATIC INPUT DETECTED', '<b>Answers, clicks or key presses on this laptop came from a program or remote control, not from you.</b><br>Your exam is locked and this has been reported to the invigilator and your teacher, with the time and question.<br><br>Reason: <b>' + esc(sess && sess.locked) + '</b>.<br>Close every other program and browser extension, then raise your hand. Only the invigilator can unlock this exam.', '<div><input id="ovCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div><button class="btn go" id="ovBtn">Unlock</button>'],
     locked:['Your exam is locked', 'Reason: <b>' + esc(sess && sess.locked) + '</b>.<br>Raise your hand. The invigilator will type the unlock code here. Your answers are kept.', '<div><input id="ovCode" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div><button class="btn go" id="ovBtn">Unlock</button>'],
     enter:['Ready to start', 'The exam runs in full screen. Leaving full screen is recorded as a warning' + (P && P.settings.max_fullscreen_exits ? ' (after ' + P.settings.max_fullscreen_exits + ' times the exam locks)' : '') + '.' + (maxWarn() ? ' Leaving the exam window, switching to another window or a second screen are warnings too: after <b>' + maxWarn() + ' warnings</b> the exam locks until the invigilator unlocks it.' : '') + '<br>You do not need the internet while writing. <b>Connect to Wi-Fi</b> (bottom right) is also reported to the invigilator, with how long you were away (it does not lock the exam).', monHTML() + '<button class="btn go" id="ovBtn"' + (monNeeded() && !monOn() ? ' disabled' : '') + '>Start the exam in full screen</button>'],
     fullscreen:['You left full screen', 'This has been recorded (' + (sess ? sess.fs : '?') + ' of ' + (P ? P.settings.max_fullscreen_exits || '∞' : '?') + ' allowed). The exam stays hidden until you go back to full screen.', '<button class="btn go" id="ovBtn">Return to full screen</button>'],

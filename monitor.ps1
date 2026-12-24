@@ -47,7 +47,7 @@ public static class MctWin {
 
   $alerts = New-Object System.Collections.ArrayList
   function Alert($t) { [void]$alerts.Add($t); Note ('ALERT ' + $t) }
-  $seen = @{}; $lastFront = ''; $frontN = 0; $frontSaid = @{}; $screens = 0; $ki0 = 0; $mi0 = 0; $lastSend = [DateTime]::MinValue; $fails = 0; $t0 = Get-Date
+  $seen = @{}; $lastFront = ''; $frontN = 0; $frontSaid = @{}; $screens = 0; $ki0 = 0; $mi0 = 0; $lastSend = [DateTime]::MinValue; $inj = 0; $fails = 0; $t0 = Get-Date
 
   try { $cs = Get-CimInstance Win32_ComputerSystem; if (($cs.Model + ' ' + $cs.Manufacturer) -match 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels') { Alert ('this exam runs inside a virtual machine (' + $cs.Model + ')') } } catch {}
   if ([System.Windows.Forms.SystemInformation]::TerminalServerSession -or $env:SESSIONNAME -match '^RDP') { Alert 'this laptop is being used through Remote Desktop' }
@@ -74,7 +74,7 @@ public static class MctWin {
     $ki = 0; $mi = 0
     if ($inputCheck -eq 'on') { $ki = [MctInput]::KeysInjected; $mi = [MctInput]::ClicksInjected
       if ($ki -gt $ki0 -or $mi -gt $mi0) { $osk = if ($procs -contains 'osk') { ' (on-screen keyboard open)' } else { '' }
-        Alert ([string]($ki - $ki0) + ' keys + ' + ($mi - $mi0) + ' clicks sent by a program, not keyboard/mouse (robot or remote control)' + $osk); $ki0 = $ki; $mi0 = $mi } }
+        $inj += ($ki - $ki0) + ($mi - $mi0); Alert ([string]($ki - $ki0) + ' keys + ' + ($mi - $mi0) + ' clicks sent by a program, not keyboard/mouse (robot or remote control)' + $osk); $ki0 = $ki; $mi0 = $mi } }
 
     # report: at once when there is something, else every minute
     if ($alerts.Count -gt 0 -and ((Get-Date) - $lastSend).TotalSeconds -ge 10 -or ((Get-Date) - $lastSend).TotalSeconds -ge 60) {
@@ -84,11 +84,11 @@ public static class MctWin {
         if ($names.Count) { $net = ', online: ' + ($names -join ', ') } } catch {}
       $status = 'v1, input check ' + $inputCheck + ', screens ' + $screens + ', watched programs: ' + $(if ($seen.Count) { @($seen.Keys) -join ', ' } else { 'none' }) + $net
       $sent = @($alerts | Select-Object -First 5)
-      $body = @{action = 'monitor'; xid = $mct.xid; reg = $mct.reg; device = $mct.device; token = $mct.token; status = $status; ki = $ki; mi = $mi; alerts = $sent} | ConvertTo-Json -Compress
+      $body = @{action = 'monitor'; xid = $mct.xid; reg = $mct.reg; device = $mct.device; token = $mct.token; status = $status; ki = $ki; mi = $mi; inj = $inj; alerts = $sent} | ConvertTo-Json -Compress
       try {
         $r = Invoke-RestMethod -Uri $mct.api -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'text/plain; charset=utf-8' -UseBasicParsing -TimeoutSec 30
         if ($r -is [string] -or $r -is [byte[]]) { $r = (Text $r) | ConvertFrom-Json }
-        if ($r.ok) { $fails = 0; $lastSend = Get-Date; $alerts.RemoveRange(0, $sent.Count); Note ('reported: ' + $status)
+        if ($r.ok) { $fails = 0; $lastSend = Get-Date; $inj = 0; $alerts.RemoveRange(0, $sent.Count); Note ('reported: ' + $status)
           if ($r.stop) { Note ($r.why + ' The monitor has stopped. You can close this window.'); break } }
         else { $fails++; Note ('the exam server refused: ' + $r.error); if ($r.code -eq 'LOGIN' -and $fails -ge 3) { Note 'Copy the monitor command again from the exam page.'; break } }
       } catch { $fails++; $lastSend = (Get-Date).AddSeconds(-45); Note ('no internet, will try again (' + $_.Exception.Message + ')') }
