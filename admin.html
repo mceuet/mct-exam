@@ -41,7 +41,7 @@ header select{font-size:15px;padding:6px 8px;border-radius:6px;max-width:420px}
 input[type=text],input[type=password],input[type=number]{font-size:15px;padding:7px 9px;border:1px solid #b8c2cf;border-radius:6px}
 #counts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 #counts span{padding:5px 10px;border-radius:14px;font-weight:600;font-size:13px;cursor:pointer;border:2px solid transparent}
-#counts span.on{border-color:#1f3a5f}
+#counts span.on{border-color:#1f3a5f}.alarm{background:#b3261e!important;color:#fff!important;font-weight:800}.cd.alarm{outline:4px solid #ffd400;animation:blink 1s step-end infinite}@keyframes blink{50%{outline-color:#b3261e}}#counts span.warnf{background:#fde2e1;color:#8a1c14;border-color:#e8a29c}#counts span.warnf.on{border-color:#1f3a5f}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:8px}
 .cd{border-radius:8px;padding:8px 10px;cursor:pointer;border:2px solid transparent;min-height:86px;position:relative}
 .cd.sel{border-color:#1f3a5f}
@@ -179,9 +179,13 @@ async function refresh() {
 function stateOf(s) {   // 5 groups: absent, working, attention, unsent, submitted
   if (s.pending) return ['attention', 'Needs your approval (new device)'];
   if (s.submitted && s.reopened) return ['working', 'Writing (reopened by you)'];
-  if (s.submitted) return ['submitted', 'Submitted' + (s.late ? ' (' + Math.round(s.late) + ' min late)' : '')];
+  if (s.submitted) return ['submitted', 'Submitted' + (s.late >= 1 ? ' (' + Math.round(s.late) + ' min late)' : '')];
   if (!s.started) return ['absent', 'Not started'];
   if (s.finished) return ['unsent', 'Finished, not sent'];
+  if (s.locked && /^AUTOMATIC/.test(s.locked)) return ['alarm', '⚠ ' + s.locked + ': go to this student now'];   // a program filled answers
+  if (s.mon_alert_at && Date.now() - s.mon_alert_at < 10 * 60000) return ['alarm', '⚠ MONITOR: ' + s.mon_alert + ': go and look at this laptop'];   // the laptop monitor saw remote help, a robot, a second screen...
+  if (s.mon_first && !s.submitted && !s.finished && Date.now() - s.last < 3 * 60000 && Date.now() - s.mon_last > 3 * 60000) return ['alarm', '⚠ MONITOR STOPPED ' + Math.round((Date.now() - s.mon_last) / 60000) + ' min ago while the exam is online: go and look'];
+  if (s.check_at && Date.now() - s.check_at < 10 * 60000) return ['alarm', '⚠ CHECK: ' + s.check + ': go and look at this laptop'];   // AI trap word in an answer: no lock, red for 10 min
   if (s.locked) return ['attention', 'Locked: ' + s.locked];
   if (Date.now() > s.end_ms) return ['unsent', 'Time up, not sent'];
   const quiet = Date.now() - s.last >= 5 * 60000;   // warnings show as the orange number on the card
@@ -197,9 +201,11 @@ function draw() {
   $('#bClose').style.display = X.status === 'open' ? '' : 'none';
   $('#trialList').innerHTML = studs.filter(s => s.trial).map(s => `<div class="row"><code style="font-size:15px">${esc(s.reg)}</code> code <b style="font:700 16px Consolas,monospace">${esc(s.code)}</b> <span class="muted">${esc(stateOf(s)[1])}</span></div>`).join('') || '<p class="muted">No trial students in this hall file (make it again with make_packages.py).</p>';
   const groups = {}; studs.filter(s => !s.trial).forEach(s => { const k = stateOf(s)[0]; groups[k] = (groups[k] || 0) + 1; });
-  const names = {absent:'Not started', working:'Writing', attention:'Needs you', unsent:'Not sent', submitted:'Submitted'};
-  $('#counts').innerHTML = `<span class="${filt ? '' : 'on'}" data-f="" style="background:#fff">All ${studs.filter(s => !s.trial).length}</span>` + Object.keys(names).filter(k => groups[k]).map(k => `<span class="${k}${filt === k ? ' on' : ''}" data-f="${k}">${names[k]} ${groups[k]}</span>`).join('');
-  const cardsHTML = big => studs.filter(s => (!big || !s.trial) && (!filt || stateOf(s)[0] === filt)).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
+  const names = {alarm:'⚠ Go now', absent:'Not started', working:'Writing', attention:'Needs you', unsent:'Not sent', submitted:'Submitted'};
+  const nWarn = studs.filter(s => !s.trial && s.warnings > 0).length, nChk = studs.filter(s => !s.trial && s.check_n > 0).length;
+  $('#counts').innerHTML = `<span class="${filt ? '' : 'on'}" data-f="" style="background:#fff">All ${studs.filter(s => !s.trial).length}</span>` + Object.keys(names).filter(k => groups[k]).map(k => `<span class="${k}${filt === k ? ' on' : ''}" data-f="${k}">${names[k]} ${groups[k]}</span>`).join('')
+    + (nWarn ? `<span class="warnf${filt === 'warn' ? ' on' : ''}" data-f="warn" title="Every student with at least one warning, whatever their status; most warnings first">⚠ With warnings ${nWarn}</span>` : '') + (nChk ? `<span class="warnf${filt === 'chk' ? ' on' : ''}" data-f="chk" title="Every student whose answer held the hidden AI trap word; most times first">👁 AI trap ${nChk}</span>` : '');   // across all statuses
+  const cardsHTML = big => studs.filter(s => (!big || !s.trial) && (!filt || (filt === 'warn' ? s.warnings > 0 : filt === 'chk' ? s.check_n > 0 : stateOf(s)[0] === filt))).sort((a, b) => filt === 'warn' ? b.warnings - a.warnings : filt === 'chk' ? b.check_n - a.check_n : 0).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${s.started && studs.some(t => t.mon_first) ? (s.mon_first ? ' · monitor ✓' : ' · <span style="color:#777">no monitor</span>') : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
   const real = studs.filter(s => !s.trial), tm = v => v ? new Date(v).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
   $('#lCount').textContent = '(' + real.length + ' students' + (studs.length > real.length ? ' + ' + (studs.length - real.length) + ' trial' : '') + ')';
   $('#slist').innerHTML = '<tr><th>#</th><th>Reg. no.</th><th>Name</th><th>Exam code</th><th>Status</th><th>Answered</th><th>Warnings</th><th>Last warning</th><th>Started</th><th>Last online</th><th>Receipt</th></tr>' +
@@ -224,7 +230,7 @@ function panel() {
   if (!s) { $('#panel').innerHTML = '<p class="muted">Click a student card.</p>'; return; }
   const [, t] = stateOf(s), tm = v => v ? new Date(v).toLocaleTimeString() : '—';
   $('#panel').innerHTML = `<h2 style="margin:0">${esc(s.name)}</h2><div style="font:700 16px Consolas,monospace">${esc(s.reg)}${s.ver ? ' · version ' + esc(s.ver) : ''} · code ${esc(s.code)}</div><p><b>${esc(t)}</b></p>
-    <div class="muted">Started ${tm(s.started)} · last online ${tm(s.last)} · time ends ${tm(s.end_ms)}<br>Answered ${s.answered} · warnings ${s.warnings} · full-screen exits ${s.fs} · other laptops ${s.restarts}${s.extra ? ' · extra ' + s.extra + ' min' : ''}${s.receipt ? '<br>Receipt <b>' + esc(s.receipt) + '</b>' : ''}${s.flags ? '<br><b style="color:#b3261e">' + s.flags + ' note(s) in the submission for the marker</b>' : ''}</div>
+    <div class="muted">Started ${tm(s.started)} · last online ${tm(s.last)} · time ends ${tm(s.end_ms)}<br>Answered ${s.answered} · warnings ${s.warnings} · full-screen exits ${s.fs} · other laptops ${s.restarts}${s.mon_first ? '<br>Monitor: from ' + tm(s.mon_first) + ', last report ' + tm(s.mon_last) + (s.mon_st ? ' · ' + esc(s.mon_st) : '') + (s.mlog && s.mlog.length ? '<br><b style="color:#b3261e">Monitor alerts:</b> ' + s.mlog.slice().reverse().map(m => tm(m.t) + ' ' + esc(m.d)).join('<br>') : '') : ''}${s.check_n ? '<br><b style="color:#b3261e">AI trap ' + s.check_n + ' time(s), last ' + tm(s.check_at) + ': ' + esc(s.check) + '</b>' : ''}${s.extra ? ' · extra ' + s.extra + ' min' : ''}${s.receipt ? '<br>Receipt <b>' + esc(s.receipt) + '</b>' : ''}${s.flags ? '<br><b style="color:#b3261e">' + s.flags + ' note(s) in the submission for the marker</b>' : ''}</div>
     <div class="row" style="margin-top:12px">${s.pending ? '<button class="btn go" data-a="allow">Allow the new laptop</button>' : ''}
     <button class="btn" data-a="extend" data-m="5">+5 min</button><button class="btn" data-a="extend" data-m="10">+10 min</button>
     ${s.submitted ? '<button class="btn red" data-a="reopen">Reopen submission</button>' : ''}</div>

@@ -1,0 +1,28 @@
+// MCT exam monitor, input check (C#, compiled by monitor.ps1). It COUNTS key presses and clicks and notes whether each one
+// came from a real keyboard/mouse or was sent by a program (robot software, remote control such as AnyDesk). Windows marks
+// program-sent input as "injected". Which key was pressed is never read or stored.
+using System; using System.Runtime.InteropServices; using System.Threading;
+public static class MctInput {
+  delegate IntPtr Proc(int n, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Proc cb, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string n);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w; public IntPtr l; public uint t; public int x; public int y; }
+  static Proc kp = Key, mp = Mouse; static IntPtr hk, hm;
+  public static int KeysReal, KeysInjected, ClicksReal, ClicksInjected; public static bool Running;
+  static IntPtr Key(int n, IntPtr w, IntPtr l) {
+    if (n >= 0 && (w == (IntPtr)0x100 || w == (IntPtr)0x104)) { if ((Marshal.ReadInt32(l, 8) & 0x10) != 0) KeysInjected++; else KeysReal++; }
+    return CallNextHookEx(hk, n, w, l);
+  }
+  static IntPtr Mouse(int n, IntPtr w, IntPtr l) {
+    if (n >= 0 && (w == (IntPtr)0x201 || w == (IntPtr)0x204)) { if ((Marshal.ReadInt32(l, 12) & 1) != 0) ClicksInjected++; else ClicksReal++; }
+    return CallNextHookEx(hm, n, w, l);
+  }
+  public static void Start() {
+    if (Running) return;
+    var t = new Thread(() => { IntPtr mod = GetModuleHandle(null); hk = SetWindowsHookEx(13, kp, mod, 0); hm = SetWindowsHookEx(14, mp, mod, 0);
+      Running = hk != IntPtr.Zero && hm != IntPtr.Zero; MSG m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { } });
+    t.IsBackground = true; t.Start();
+  }
+}
