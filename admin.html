@@ -87,7 +87,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
     <div class="box">
       <div class="row" style="gap:18px"><div class="code"><b id="ucode">------</b><small>unlock code (keep secret)</small></div>
         <div class="muted" style="max-width:300px;font-size:13px;line-height:1.4"><b>Backup of a student's answers</b> (no internet): on the student's exam page press <b id="hkey">Ctrl+Shift+Y</b>, type this code; the file goes to Downloads.</div>
-        <button class="btn go" id="bOpen">Open exam</button><button class="btn red" id="bClose">Close exam</button></div>
+        <button class="btn go" id="bOpen">Open exam</button><button class="btn red" id="bClose">Close exam</button><button class="btn main" id="bRemove" title="Main admin: take this closed exam off the dashboard">Remove from dashboard</button></div>
       <div class="row">Extra time for everyone: <input type="number" id="exAll" value="5" style="width:70px"> min <button class="btn" id="bExAll">Add</button></div>
       <div class="row">Message to all students (shown when online): <input type="text" id="ann" style="flex:1;min-width:240px" maxlength="300"><button class="btn" id="bAnn">Send</button></div>
       <div class="row">Add a student: <input type="text" id="addReg" placeholder="Reg. no."><input type="text" id="addName" placeholder="Name"><input type="text" id="addCode" placeholder="Exam code (empty = new)" style="width:170px"><button class="btn" id="bAdd">Add</button></div>
@@ -117,7 +117,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
   </div>
   <div class="box">
     <h2>Trial run <span class="muted">(only you see this)</span></h2>
-    <p class="muted">Try the paper yourself before the exam with these trial students. They work <b>before</b> “Open exam”, do not start the exam or fix the version, and are not shown on the projector. Their answers are saved in Drive as <code>TRIAL_….json</code> (never deleted); mark them with <code>node Marking\mark.js &lt;folder&gt; --key key.json --trial</code>.</p>
+    <p class="muted">Try the paper yourself before the exam with these trial students. They work <b>before</b> “Open exam”, do not start the exam or fix the version, and are shown on the projector only while the hall has no real students (a test exam). Their answers are saved in Drive as <code>TRIAL_….json</code> (never deleted); mark them with <code>node Marking\mark.js &lt;folder&gt; --key key.json --trial</code>.</p>
     <div id="trialList"></div>
     <div class="row"><button class="btn" id="bTrialReset">Let the trial students start again</button> <span class="muted">(their earlier files stay in Drive)</span></div>
   </div>
@@ -135,7 +135,7 @@ input[type=text],input[type=password],input[type=number]{font-size:15px;padding:
 const API = window.EXAM_API;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let pw = sessionStorage.getItem('mcto_pw') || '', X = null, xs = [], studs = [], selReg = null, filt = '', busy = false;
+let role = '', pw = sessionStorage.getItem('mcto_pw') || '', X = null, xs = [], studs = [], selReg = null, filt = '', busy = false;
 function msg(t) { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._h); m._h = setTimeout(() => m.style.display = 'none', 4000); }
 async function A(op, extra) {
   const r = await fetch(API, {method:'POST', body:JSON.stringify(Object.assign({action:'admin', pw, op, xid:X && X.id}, extra || {}))});
@@ -150,7 +150,7 @@ async function tryLogin() {
 $('#bPw').onclick = tryLogin; $('#pw').onkeydown = e => { if (e.key === 'Enter') tryLogin(); };
 async function loadExams() {
   const d = await A('exams'); xs = d.exams; $('#subLink').href = d.submissions_folder;
-  const main = d.role === 'main'; document.querySelectorAll('.main').forEach(e => e.style.display = main ? '' : 'none');
+  role = d.role; const main = role === 'main'; document.querySelectorAll('.main').forEach(e => e.style.display = main ? '' : 'none');
   $('#dtitle').textContent = main ? 'Main admin dashboard' : 'Invigilator dashboard';
   if (main) drawVersions();
   const keep = X ? X.id : localStorage.getItem('mcto_x');
@@ -181,6 +181,7 @@ function stateOf(s) {   // 5 groups: absent, working, attention, unsent, submitt
   if (s.submitted && s.reopened) return ['working', 'Writing (reopened by you)'];
   if (s.submitted) return ['submitted', 'Submitted' + (s.late >= 1 ? ' (' + Math.round(s.late) + ' min late)' : '')];
   if (!s.started) return ['absent', 'Not started'];
+  if (!s.go && !s.finished) return ['working', 'Logged in, on the start screen (time not started)'];
   if (s.finished) return ['unsent', 'Finished, not sent'];
   if (s.locked && /^AUTOMATIC/.test(s.locked)) return ['alarm', '⚠ ' + s.locked + ': go to this student now'];   // a program filled answers
   if (s.mon_alert_at && Date.now() - s.mon_alert_at < 10 * 60000) return ['alarm', '⚠ MONITOR: ' + s.mon_alert + ': go and look at this laptop'];   // the laptop monitor saw remote help, a robot, a second screen...
@@ -198,14 +199,14 @@ function draw() {
   const fixTxt = t => String(t || '').replace(/â€[”“]/g, '-').replace(/Â·/g, '·');   // a dash garbled when Code.gs was pasted ("â€”")
   $('#xtitle').textContent = fixTxt(X.title) + (X.opened ? ' · opened ' + new Date(X.opened).toLocaleTimeString() : '') + (X.extra_all ? ' · +' + X.extra_all + ' min for all' : '');
   $('#bOpen').style.display = X.status === 'open' ? 'none' : ''; $('#bOpen').textContent = X.status === 'closed' ? 'Open again' : 'Open exam';
-  $('#bClose').style.display = X.status === 'open' ? '' : 'none';
+  $('#bClose').style.display = X.status === 'open' ? '' : 'none'; $('#bRemove').style.display = X.status !== 'open' && role === 'main' ? '' : 'none';
   $('#trialList').innerHTML = studs.filter(s => s.trial).map(s => `<div class="row"><code style="font-size:15px">${esc(s.reg)}</code> code <b style="font:700 16px Consolas,monospace">${esc(s.code)}</b> <span class="muted">${esc(stateOf(s)[1])}</span></div>`).join('') || '<p class="muted">No trial students in this hall file (make it again with make_packages.py).</p>';
   const groups = {}; studs.filter(s => !s.trial).forEach(s => { const k = stateOf(s)[0]; groups[k] = (groups[k] || 0) + 1; });
   const names = {alarm:'⚠ Go now', absent:'Not started', working:'Writing', attention:'Needs you', unsent:'Not sent', submitted:'Submitted'};
   const nWarn = studs.filter(s => !s.trial && s.warnings > 0).length, nChk = studs.filter(s => !s.trial && s.check_n > 0).length;
   $('#counts').innerHTML = `<span class="${filt ? '' : 'on'}" data-f="" style="background:#fff">All ${studs.filter(s => !s.trial).length}</span>` + Object.keys(names).filter(k => groups[k]).map(k => `<span class="${k}${filt === k ? ' on' : ''}" data-f="${k}">${names[k]} ${groups[k]}</span>`).join('')
     + (nWarn ? `<span class="warnf${filt === 'warn' ? ' on' : ''}" data-f="warn" title="Every student with at least one warning, whatever their status; most warnings first">⚠ With warnings ${nWarn}</span>` : '') + (nChk ? `<span class="warnf${filt === 'chk' ? ' on' : ''}" data-f="chk" title="Every student whose answer held the hidden AI trap word; most times first">👁 AI trap ${nChk}</span>` : '');   // across all statuses
-  const cardsHTML = big => studs.filter(s => (!big || !s.trial) && (!filt || (filt === 'warn' ? s.warnings > 0 : filt === 'chk' ? s.check_n > 0 : stateOf(s)[0] === filt))).sort((a, b) => filt === 'warn' ? b.warnings - a.warnings : filt === 'chk' ? b.check_n - a.check_n : 0).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${s.started && studs.some(t => t.mon_first) ? (s.mon_first ? ' · monitor ✓' : ' · <span style="color:#777">no monitor</span>') : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
+  const hasReal = studs.some(s => !s.trial), cardsHTML = big => studs.filter(s => (!big || !s.trial || !hasReal) && (!filt || (filt === 'warn' ? s.warnings > 0 : filt === 'chk' ? s.check_n > 0 : stateOf(s)[0] === filt))).sort((a, b) => filt === 'warn' ? b.warnings - a.warnings : filt === 'chk' ? b.check_n - a.check_n : 0).map(s => { const [k, t] = stateOf(s); return `<div class="cd ${k}${s.trial ? ' trial' : ''}${!big && s.reg === selReg ? ' sel' : ''}" data-r="${esc(s.reg)}">${s.warnings ? `<span class="w">${s.warnings}</span>` : ''}<div class="r">${esc(s.reg)}</div><div class="n">${esc(s.name)}</div><div class="s">${esc(t)}</div><div class="s" style="font-weight:400">${s.started ? s.answered + ' answered' : ''}${s.started && studs.some(t => t.mon_first) ? (s.mon_first ? ' · monitor ✓' : ' · <span style="color:#777">no monitor</span>') : ''}${!big && s.receipt ? ' · ' + s.receipt : ''}</div></div>`; }).join('');
   const real = studs.filter(s => !s.trial), tm = v => v ? new Date(v).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
   $('#lCount').textContent = '(' + real.length + ' students' + (studs.length > real.length ? ' + ' + (studs.length - real.length) + ' trial' : '') + ')';
   $('#slist').innerHTML = '<tr><th>#</th><th>Reg. no.</th><th>Name</th><th>Exam code</th><th>Status</th><th>Answered</th><th>Warnings</th><th>Last warning</th><th>Started</th><th>Last online</th><th>Receipt</th></tr>' +
@@ -246,6 +247,8 @@ $('#panel').onclick = async e => {
 async function act(op, extra, ok) { busy = true; try { await A(op, extra); msg(ok || 'Done.'); } catch (e) { msg(e.message); } busy = false; await loadExams(); refresh(); }
 $('#bOpen').onclick = () => act('open', {}, 'Exam open. Students log in with their own exam code from the roster.');
 $('#bClose').onclick = () => { if (confirm('Close the exam? Students who have not started can no longer log in. Submissions are still accepted (late ones are marked).')) act('close'); };
+$('#bRemove').onclick = async () => { if (!confirm('Remove "' + X.id + '" from the dashboard?\n\nThe answers already submitted stay safe in the Drive submissions folder; nothing on Drive is deleted. Students can no longer log in to this exam and its live status is gone.')) return;
+  busy = true; try { await A('remove_exam'); msg('Removed ' + X.id + ' from the dashboard. Its submissions are still on Drive.'); localStorage.removeItem('mcto_x'); X = null; selReg = null; } catch (e) { msg(e.message); } busy = false; await loadExams(); refresh(); };
 $('#bExAll').onclick = () => act('extend_all', {min:+$('#exAll').value});
 $('#bInvPw').onclick = async () => { try { const d = await A('set_password', {password: $('#invPw').value}); $('#invPw').value = ''; msg('Invigilator password set for ' + d.halls + ' hall(s) of this exam.'); await loadExams(); draw(); } catch (e) { msg(e.message); } };
 $('#bAnn').onclick = () => act('announce', {text:$('#ann').value});

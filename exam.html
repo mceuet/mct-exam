@@ -236,7 +236,11 @@ function trustedNow() {                       // if someone sets the Windows clo
   try { localStorage.setItem('mcto_lastT', String(t)); } catch (e) {}
   return t;
 }
-const timeLeft = () => sess.timing.end_ms - trustedNow();
+const timeLeft = () => sess.goAt ? sess.timing.end_ms - trustedNow() : sess.timing.end_ms - sess.timing.base_ms;   // before entering: the full time
+/* Time starts when the questions are first shown (after "Start the exam in full screen"), not at the code. The page notes that
+   moment and tells the server on the next sync; until the server knows, the page counts from its own note. */
+function fixT(t) { return t && !t.started && sess && sess.goAt ? Object.assign({}, t, {base_ms: sess.goAt, end_ms: sess.goAt + (t.end_ms - t.base_ms)}) : t; }
+function markGo() { if (!sess || sess.goAt || !examActive()) return; sess.goAt = trustedNow(); sess.timing = fixT(sess.timing); addEvent('start', 'entered the exam: time starts'); save(); syncSoon(); }
 
 /* ---------------- login (needs internet) ---------------- */
 async function doLogin() {
@@ -254,7 +258,7 @@ function handleLogin(d) {
   const old = LS.get('sess'), same = old && old.xid === d.xid && old.student && old.student.reg === d.student.reg && !old.receipt;
   sess = {xid:d.xid, reg:d.student.reg, token:d.token, student:d.student, paper:d.paper, trial:!!d.trial, timing:d.timing, offset:d.now - Date.now(),
           answers:{}, answer_t:{}, lockedQ:[], events:[], warnings:0, fs:0, locked:'', ver:1, cloudVer:0, cloudAt:0, finished:null, receipt:'', announce:d.announce || '', clock_flags:[]};
-  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
+  if (same) Object.assign(sess, {answers:old.answers, answer_t:old.answer_t, lockedQ:old.lockedQ || [], events:old.events, warnings:old.warnings, wsince:old.wsince || 0, autofill:old.autofill || 0, monLast:old.monLast, monSeen:old.monSeen, goAt:old.goAt, check:old.check, checkAt:old.checkAt, checkN:old.checkN, fs:old.fs, locked:old.locked, clock_flags:old.clock_flags || []});
   else if (d.saved) Object.assign(sess, {answers:d.saved.answers, answer_t:d.saved.answer_times, events:d.saved.events, warnings:d.saved.warnings, fs:d.saved.fullscreen_exits});
   sess.cloudVer = same ? 0 : 1;
   try { localStorage.setItem('mcto_lastT', '0'); } catch (e) {}
@@ -297,7 +301,7 @@ function route() {
   else if (sess.locked) overlay(/^AUTOMATIC/.test(sess.locked) ? 'autofill' : 'locked');
   else if (Date.now() < netUntil && o.dataset.k === 'network') {}
   else if (sess.paper.settings.fullscreen_required && !document.fullscreenElement) overlay(entered ? 'fullscreen' : 'enter');
-  else overlay(null);
+  else { overlay(null); markGo(); }
 }
 function showAnnounce() { const a = $('#announce'), t = sess && !sess.receipt && sess.announce; a.style.display = t ? 'block' : 'none'; a.textContent = t ? '📢 ' + t : ''; }
 
@@ -531,13 +535,14 @@ async function sync() {
   const wantCopy = sess.ver !== sess.cloudVer && Date.now() - (sess.cloudAt || 0) > (T.cloud_copy_every_s || 180) * 1000;
   const v = sess.ver;
   try {
-    const r = await api({action:'sync', xid:sess.xid, reg:sess.reg, device, token:sess.token,
+    const r = await api({action:'sync', xid:sess.xid, reg:sess.reg, device, token:sess.token, go:sess.goAt || 0,
       info:{answered:sess.paper.questions.filter(answered).length, warnings:sess.warnings, fs:sess.fs, locked:sess.locked, last_warn:sess.lastWarn || '', check:sess.check || '', check_at:sess.checkAt || 0, check_n:sess.checkN || 0},
       copy:wantCopy ? {answers:sess.answers, answer_times:sess.answer_t, events:sess.events, warnings:sess.warnings, fullscreen_exits:sess.fs} : null});
     if (r.moved) { sess.moved = true; addEvent('moved', 'the exam continues on another computer'); save(); overlay('moved'); return; }
     if (r.submitted) { sess.receipt = r.receipt; save(); showDone('Thank you.'); return; }
     sess.offset = r.now - Date.now();
     try { localStorage.setItem('mcto_lastT', String(r.now)); } catch (e) {}
+    r.timing = fixT(r.timing);
     if (r.timing.end_ms !== T.end_ms) { const m = Math.round((r.timing.end_ms - T.end_ms) / 60000); if (m) toast(m > 0 ? 'The invigilator gave you ' + m + ' more minute' + (m === 1 ? '' : 's') + '.' : 'Your time was changed by the invigilator.'); }
     sess.timing = r.timing;
     if (r.copied) { sess.cloudVer = v; sess.cloudAt = Date.now(); }
@@ -573,7 +578,7 @@ async function trySubmit() {
   trySubmit.busy = true; $('#fState').textContent = 'Sending…'; $('#bRetry').disabled = true;
   try {
     const R = record();
-    const r = await api({action:'submit', xid:sess.xid, reg:sess.reg, device, token:sess.token,
+    const r = await api({action:'submit', xid:sess.xid, reg:sess.reg, device, token:sess.token, go:sess.goAt || 0,
       response:{reason:R.submit_reason, answers:R.answers, answer_times:R.answer_times, events:R.events, warnings:R.warnings, fullscreen_exits:R.fullscreen_exits,
                 question_order:R.question_order, finished_local:sess.finished.t, clock_flags:R.online.flags}}, 3);
     sess.receipt = r.receipt; save(); showDone(sess.finished.reason === 'time_up' ? 'Time was up, so your answers were submitted automatically.' : 'Thank you.');
